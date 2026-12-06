@@ -124,8 +124,10 @@ export async function vaultEntries(userId) {
     if (!f.Verdict && !f.RiskScore && !f.CriticalIssues) continue; // failed runs
     const counts = [f.CriticalIssues ? plural(f.CriticalIssues, 'critical issue') : '', f.Warnings ? plural(f.Warnings, 'warning') : ''].filter(Boolean).join(', ') || 'Nothing flagged';
     const recheck = json(f.Analysis, {})?.recheckOf ? ' Re-check of an earlier version.' : '';
+    // Set when the email was pulled from a connected platform, e.g. "mailchimp:abc123"
+    const from = { mailchimp: 'Mailchimp', klaviyo: 'Klaviyo', hubspot: 'HubSpot' }[String(f.SourceRef || '').split(':')[0].toLowerCase()];
     push(entry('copy_check', ['ASA', 'CMA'], when(f.CheckDate, r.createdTime), `Copy checked: ${f.FileName || 'marketing copy'}`,
-      `${f.Verdict ? `Result: ${f.Verdict}. ` : ''}${counts}.${recheck}${f.ContentHash ? ` Copy fingerprint ${String(f.ContentHash).slice(0, 12)}.` : ''}`,
+      `${f.Verdict ? `Result: ${f.Verdict}. ` : ''}${counts}.${recheck}${from ? ` Pulled from ${from}.` : ''}${f.ContentHash ? ` Copy fingerprint ${String(f.ContentHash).slice(0, 12)}.` : ''}`,
       r, 'ai-checker.html', { table: 'AI_Compliance_Checks' }));
   }
   for (const r of evidence) {
@@ -154,9 +156,10 @@ export async function vaultEntries(userId) {
         `${String(so.decidedBy || 'The approver').split(' (')[0]} asked for changes before launch${so.decisionNote ? `: "${clip(so.decisionNote, 200)}"` : '.'}`,
         r, 'campaign-defence.html', { table: 'Campaign_Dossiers', sub: 'signoff-returned' }));
     }
+    const snaps = json(f.UrlSnapshots, []).filter(x => x && x.status !== 'error').length;
     if (f.ApprovedAt) {
       push(entry('campaign_signoff', ['ASA', 'CMA'], when(f.ApprovedAt, r.createdTime), `Campaign approved: ${title}`,
-        `Approved${f.ApprovedBy ? ` by ${String(f.ApprovedBy).split(' (')[0]}` : ''}${so?.heldConfirmed ? ', confirming the copy check Hold' : ''}. The copy and pages were frozen at approval.${f.ApprovalHash ? ` Approval fingerprint ${String(f.ApprovalHash).slice(0, 16)}.` : ''}`,
+        `Approved${f.ApprovedBy ? ` by ${String(f.ApprovedBy).split(' (')[0]}` : ''}${so?.heldConfirmed ? ', confirming the copy check Hold' : ''}. The copy and pages were frozen at approval${snaps ? `, with ${plural(snaps, 'page snapshot')}` : ''}.${f.ApprovalHash ? ` Approval fingerprint ${String(f.ApprovalHash).slice(0, 16)}.` : ''}`,
         r, 'campaign-defence.html', { table: 'Campaign_Dossiers', sub: 'approved' }));
     }
     if (f.PageScanAt) {
