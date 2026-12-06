@@ -19,7 +19,7 @@
     ['Before you send', [['Copy checker', 'ai-checker.html'], ['Campaign defence', 'campaign-defence.html']]],
     ['Your list', [['List health', 'list-intelligence.html'], ['Audience read', 'audience-read.html']]],
     ['Website and suppliers', [['Site sweep', 'site-sweep.html'], ['Third parties', 'vendor-checker.html']]],
-    ['Practice', [['Regulator simulator', 'ico-simulator.html']]],
+    ['If a regulator asks', [['Evidence vault', 'evidence-vault.html'], ['Regulator simulator', 'ico-simulator.html']]],
   ];
   var ICON = { back: '<path d="M15 5l-7 7 7 7"/>' };
   var STAGING_DASHBOARD = 'https://new-mvp-v2.webflow.io/flow-templates/dashboard-templates/dashboard-template/dashboard-1-copy';

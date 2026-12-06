@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="https://sendwize-backend.vercel.app/sw-auth.js"></script>
+  <script src="https://sendwize-backend.vercel.app/sw-tool-nav.js" defer></script>
+  <script>window.swFetch=window.swFetch||fetch.bind(window);</script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evidence vault</title>
+<meta name="description" content="Every check you made before your marketing went out, kept with the time it was made. Build a defence pack for the ICO, ASA or CMA in one click.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  SENDWIZE: evidence-vault.html v1.0
+  Every record that shows a check was done (copy checks, approved and
+  signed-off campaigns, list checks, site sweeps), newest first, from
+  /api/report?action=vault. Pick some, or filter by name and dates, and
+  "Build defence pack" (POST /api/report?action=pack) gives a printable
+  pack: each record in full, the findings raised and what was done
+  about them, evidence confirmed, the time each record was made and a
+  seal for each, plus one fingerprint for the whole pack. Print or
+  "Save as PDF"; the same pack downloads as JSON.
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --o:#EA7317;--od:#c85f0f;--ol:#fff4ec;
+  --bg:#F4F3F0;--w:#ffffff;--b:#E8E6E1;--bm:#D8D5CE;
+  --t:#0C0B09;--tm:#5C5852;--mu:#8A867E;
+  --g:#166534;--gb:#dcfce7;--y:#92400e;--yb:#fef3c7;--r:#991b1b;--rb:#fee2e2;
+  --rad:12px;--rad-sm:8px;
+}
+body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:var(--t);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh}
+a{color:var(--od);font-weight:600}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 60px}
+.top h1{font-size:28px;font-weight:700;letter-spacing:-.6px}
+.top p{color:var(--tm);font-size:14.5px;margin-top:6px;max-width:680px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:20px 0 12px;background:var(--w);border:1px solid var(--b);border-radius:var(--rad);padding:14px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--tm)}
+.f input,.f select{font:inherit;font-size:13.5px;padding:8px 10px;border:1px solid var(--bm);border-radius:8px;background:#fff;color:var(--t);min-width:0}
+.f.grow{flex:1 1 220px}
+.btn{font:inherit;font-size:13px;font-weight:600;padding:9px 16px;border-radius:999px;border:1px solid var(--bm);background:#fff;color:var(--t);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--o);color:var(--od)}
+.btn.o{background:var(--o);border-color:var(--o);color:#fff}.btn.o:hover{background:var(--od);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.actions .sp{flex:1}
+.count{font-size:13px;color:var(--tm)}
+.list{background:var(--w);border:1px solid var(--b);border-radius:var(--rad);overflow:hidden}
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid var(--b);cursor:pointer}
+.row:first-child{border-top:none}
+.row:hover{background:#fbfaf8}
+.row input{margin-top:4px;accent-color:var(--o);width:16px;height:16px;flex:none}
+.row .m{flex:1;min-width:0}
+.row .t{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .s{font-size:12.5px;color:var(--tm);margin-top:2px}
+.row .d{font-family:'DM Mono',monospace;font-size:12px;color:var(--tm);white-space:nowrap;margin-top:2px}
+.chip{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-right:6px;background:#f3f4f6;color:#4b5563;vertical-align:1px}
+.chip.go{background:var(--gb);color:var(--g)}.chip.fix_first{background:var(--yb);color:var(--y)}.chip.hold{background:var(--rb);color:var(--r)}
+.empty,.msg{font-size:14px;color:var(--tm);padding:28px 16px;text-align:center}
+.spin{width:22px;height:22px;border:3px solid var(--b);border-top-color:var(--o);border-radius:50%;animation:s .8s linear infinite;margin:0 auto 10px}
+@keyframes s{to{transform:rotate(360deg)}}
+.note{font-size:12px;color:var(--mu);margin-top:10px}
+
+/* The pack */
+.pbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.pbar .sp{flex:1}
+.sheet{background:var(--w);border:1px solid var(--b);border-radius:var(--rad);padding:36px 40px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.hd{display:flex;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:3px solid var(--o)}
+.hd .eb{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--o)}
+.hd h2{font-size:26px;font-weight:700;letter-spacing:-.6px;line-height:1.15}
+.hd .r{text-align:right;font-size:12px;color:var(--tm)}
+.hd .r b{display:block;font-size:14px;color:var(--t)}
+.lead{font-size:14.5px;margin:18px 0 4px}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+.tile{border:1px solid var(--b);border-radius:var(--rad-sm);padding:10px 14px;min-width:130px}
+.tile .k{font-size:11px;font-weight:600;color:var(--tm)}
+.tile .v{font-family:'DM Mono',monospace;font-size:22px}
+.fp{font-family:'DM Mono',monospace;font-size:11px;word-break:break-all;color:var(--tm)}
+.item{border-top:1px solid var(--bm);margin-top:22px;padding-top:16px;break-inside:auto}
+.item h3{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.item .meta{font-size:12.5px;color:var(--tm);margin:2px 0 10px}
+.item h4{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--tm);margin:14px 0 6px}
+.kv{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;font-size:13px}
+.kv dt{color:var(--tm)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-size:11px;font-weight:700;color:var(--tm);text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--bm)}
+td{padding:6px 8px;border-bottom:1px solid var(--b);vertical-align:top}
+.copy{white-space:pre-wrap;font-size:12.5px;background:#faf9f7;border:1px solid var(--b);border-radius:8px;padding:10px 12px;max-height:none}
+.seal{margin-top:10px;font-size:11px;color:var(--mu)}
+.seal span{font-family:'DM Mono',monospace;word-break:break-all}
+.foot{margin-top:28px;padding-top:12px;border-top:1px solid var(--b);font-size:11px;color:var(--mu);line-height:1.6}
+@media (max-width:720px){
+  .sheet{padding:22px 16px}
+  .hd{flex-direction:column}.hd .r{text-align:left}
+  .kv{grid-template-columns:1fr}.kv dt{margin-top:6px}
+  .row .d{display:none}
+}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  .no-print,.swtn-w{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .sheet{border:none;box-shadow:none;padding:0}
+  a{color:var(--t);text-decoration:none}
+  h3,h4{break-after:avoid}tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="vault">
+    <div class="top">
+      <h1>Evidence vault</h1>
+      <p>Every check you made before your marketing went out, kept with the time Sendwize recorded it. If the ICO, ASA or CMA asks, or a customer complains, build a defence pack from any of them and send it as a PDF.</p>
+    </div>
+    <div class="filters">
+      <label class="f grow">Search<input id="q" type="search" placeholder="Campaign, list or website name"></label>
+      <label class="f">Type<select id="kind"><option value="">Everything</option><option value="copy">Copy checks</option><option value="campaign">Campaign approvals</option><option value="list">List checks</option><option value="site">Site sweeps</option></select></label>
+      <label class="f">From<input id="from" type="date"></label>
+      <label class="f">To<input id="to" type="date"></label>
+    </div>
+    <div class="actions">
+      <span class="count" id="count"></span>
+      <button class="btn" id="allBtn" type="button">Select all</button>
+      <span class="sp"></span>
+      <button class="btn o" id="packBtn" type="button" disabled>Build defence pack</button>
+    </div>
+    <div class="list" id="list"><div class="msg"><div class="spin"></div>Opening your vault…</div></div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <div id="packView" style="display:none">
+    <div class="pbar no-print">
+      <button class="btn" id="backBtn" type="button">&larr; Back to the vault</button>
+      <span class="sp"></span>
+      <button class="btn" id="jsonBtn" type="button">Download as data (JSON)</button>
+      <button class="btn o" id="printBtn" type="button">Print or save as PDF</button>
+    </div>
+    <div id="pack"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API = 'https://sendwize-backend.vercel.app';
+  var params = new URLSearchParams(location.search);
+  var userId = params.get('userId') || '';
+  var ITEMS = [], SHOWN = [], PICKED = {}, PACK = null, WSP = null, timer = null;
+  var CALL = { go: 'Go', fix_first: 'Fix first', hold: 'Hold' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmtDay(s) { var d = new Date(s); return isNaN(d) ? (s || 'Not recorded') : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function fmtTime(s) { var d = new Date(s); return isNaN(d) ? (s || 'Not recorded') : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  function nice(s) { s = String(s || '').replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  async function api(path, body) {
+    var r = await swFetch(API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    var j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((j && j.error) || 'Request failed (' + r.status + ')');
+    return j;
+  }
+
+  // ── The vault list ──
+  function filters() {
+    return { q: document.getElementById('q').value.trim(), kind: document.getElementById('kind').value, from: document.getElementById('from').value, to: document.getElementById('to').value };
+  }
+  async function load() {
+    var f = filters();
+    var qs = '?action=vault&userId=' + encodeURIComponent(userId) + ['q', 'kind', 'from', 'to'].map(function (k) { return f[k] ? '&' + k + '=' + encodeURIComponent(f[k]) : ''; }).join('');
+    try {
+      var j = await api('/api/report' + qs);
+      ITEMS = j.items || [];
+      PICKED = {};
+      document.getElementById('note').textContent = (j.skipped && j.skipped.length) ? 'Not included because the table could not be read: ' + j.skipped.join(', ') + '.' : '';
+      render();
+    } catch (e) {
+      document.getElementById('list').innerHTML = '<div class="msg">Could not open the vault: ' + esc(e.message) + '</div>';
+    }
+  }
+  function picked() { return ITEMS.filter(function (i) { return PICKED[i.id]; }); }
+  function render() {
+    var el = document.getElementById('list');
+    SHOWN = ITEMS.slice(0, 200);
+    if (!ITEMS.length) {
+      var any = Object.values(filters()).some(Boolean);
+      el.innerHTML = '<div class="empty">' + (any ? 'Nothing matches. Try a different name or dates.' : 'Nothing in the vault yet. Every copy check, campaign approval, list check and site sweep you run is kept here automatically.') + '</div>';
+    } else {
+      el.innerHTML = SHOWN.map(function (it) {
+        return '<label class="row"><input type="checkbox" data-id="' + esc(it.id) + '"' + (PICKED[it.id] ? ' checked' : '') + '>' +
+          '<div class="m"><div class="t">' + esc(it.title) + '</div><div class="s"><span class="chip">' + esc(it.kindLabel) + '</span><span class="chip ' + esc(it.tone) + '">' + esc(it.outcome) + '</span>' + esc(it.summary || '') + '</div></div>' +
+          '<div class="d">' + esc(fmtDay(it.recordedAt || it.date)) + '</div></label>';
+      }).join('');
+    }
+    var n = picked().length;
+    document.getElementById('count').textContent = ITEMS.length ? (n ? n + ' of ' + plural(ITEMS.length, 'record') + ' chosen' : plural(ITEMS.length, 'record') + (ITEMS.length > SHOWN.length ? ', showing the newest ' + SHOWN.length : '')) : '';
+    var btn = document.getElementById('packBtn');
+    btn.disabled = !ITEMS.length;
+    btn.textContent = n ? 'Build defence pack (' + n + ')' : 'Build defence pack from all ' + Math.min(ITEMS.length, 80);
+    document.getElementById('allBtn').textContent = n && n === SHOWN.length ? 'Clear' : 'Select all';
+  }
+  document.getElementById('list').addEventListener('change', function (e) {
+    var id = e.target && e.target.dataset && e.target.dataset.id;
+    if (!id) return;
+    if (e.target.checked) PICKED[id] = true; else delete PICKED[id];
+    render();
+  });
+  document.getElementById('allBtn').onclick = function () {
+    var clear = picked().length === SHOWN.length && SHOWN.length;
+    PICKED = {};
+    if (!clear) SHOWN.forEach(function (i) { PICKED[i.id] = true; });
+    render();
+  };
+  ['q', 'kind', 'from', 'to'].forEach(function (id) {
+    document.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', function () { clearTimeout(timer); timer = setTimeout(load, id === 'q' ? 350 : 0); });
+  });
+
+  // ── The pack ──
+  document.getElementById('packBtn').onclick = async function () {
+    var btn = this, chosen = picked();
+    btn.disabled = true; btn.textContent = 'Building…';
+    try {
+      var body = chosen.length ? { ids: chosen.map(function (i) { return i.id; }) } : filters();
+      var j = await api('/api/report?action=pack&userId=' + encodeURIComponent(userId), body);
+      PACK = j.pack;
+      showPack();
+    } catch (e) {
+      alertBox('Could not build the pack: ' + e.message);
+    }
+    render();
+  };
+  function alertBox(t) { document.getElementById('note').textContent = t; }
+
+  function who() { return WSP ? WSP.name : (params.get('name') || '').slice(0, 80); }
+
+  function kv(rows) {
+    rows = rows.filter(function (r) { return r[1] != null && r[1] !== ''; });
+    return rows.length ? '<dl class="kv">' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + (r[2] ? r[1] : esc(r[1])) + '</dd>'; }).join('') + '</dl>' : '';
+  }
+  function table(head, rows) {
+    return rows.length ? '<table><thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '';
+  }
+  function fixesBlock(it) {
+    if (!it.fixes.length) return '';
+    return '<h4>Findings and what was done</h4>' + table(['Finding', 'Raised', 'Outcome'], it.fixes.map(function (f) {
+      return [f.what + (f.severity ? ' (' + f.severity + ')' : ''), fmtDay(f.raised), f.status === 'pending' ? 'Still open' : nice(f.status) + (f.closed ? ' on ' + fmtDay(f.closed) : '') + ', ' + f.how];
+    }));
+  }
+  var DETAIL = {
+    copy: function (it) {
+      var d = it.detail;
+      var h = kv([['Channel', nice(d.channel)], ['Where the copy came from', d.source], ['Answer on the copy', it.outcome], ['Rules applied', (d.rulesApplied || []).join(', ')], ['Rechecks', d.recheckOf ? 'This is a recheck of an earlier version' : '']]);
+      h += '<h4>Findings</h4>' + (d.findings.length ? table(['Severity', 'Rule', 'What we found', 'What to do'], d.findings.map(function (f) { return [nice(f.severity) + (f.needsEvidence ? ', needs evidence' : ''), f.regulation, f.issue + (f.location ? ' (' + f.location + ')' : ''), f.recommendation]; })) : '<p class="note">No findings: nothing in the wording needed review.</p>');
+      if (it.evidenceConfirmed.length) h += '<h4>Evidence confirmed as held</h4>' + table(['Rule', 'Claim', 'Confirmed'], it.evidenceConfirmed.map(function (c) { return [c.regulation, c.issue, fmtDay(c.certifiedOn)]; }));
+      h += fixesBlock(it);
+      if (d.copy) h += '<h4>The copy as checked</h4><div class="copy">' + esc(d.copy) + '</div>';
+      return h;
+    },
+    campaign: function (it) {
+      var d = it.detail, so = d.signoff;
+      var h = kv([['Approved', d.approvedAt ? fmtDay(d.approvedAt) + (d.approvedBy ? ' by ' + d.approvedBy : '') : ''], ['Campaign owner', d.owner], ['Channels', (d.channels || []).join(', ')], ['Evidence strength', d.evidenceStrength], ['Approval fingerprint', d.approvalHash ? '<span class="fp">' + esc(d.approvalHash) + '</span>' : '', true]]);
+      if (so) h += '<h4>Sign-off</h4>' + kv([['Status', nice(so.status)], ['Asked', so.requestedAt ? fmtTime(so.requestedAt) + (so.requestedBy ? ' by ' + so.requestedBy : '') : ''], ['Approver', so.approver], ['Decided', so.decidedAt ? fmtTime(so.decidedAt) + (so.decidedBy ? ' by ' + so.decidedBy : '') : ''], ['Note', so.note]]);
+      if (d.pages.length) h += '<h4>Pages captured at approval</h4>' + table(['Page', 'Captured', 'Content fingerprint'], d.pages.map(function (p) { return [p.url, p.capturedAt ? fmtTime(p.capturedAt) : nice(p.status), p.contentHash ? String(p.contentHash).slice(0, 16) + '…' : '']; }));
+      if (d.timeline.length) h += '<h4>Timeline</h4>' + table(['When', 'What', 'Detail'], d.timeline.map(function (e) { return [fmtTime(e.date), e.title, e.detail]; }));
+      h += fixesBlock(it);
+      if (d.copy) h += '<h4>The copy as approved</h4><div class="copy">' + esc(d.copy) + '</div>';
+      return h;
+    },
+    list: function (it) {
+      var d = it.detail;
+      return kv([['Contacts checked', d.totalContacts ? d.totalContacts.toLocaleString('en-GB') : ''], ['Recently active', d.activeCount != null ? Number(d.activeCount).toLocaleString('en-GB') : ''], ['At risk', d.atRiskCount != null ? Number(d.atRiskCount).toLocaleString('en-GB') : ''], ['Below the consent bar', d.belowConsentBar.toLocaleString('en-GB') + (d.belowConsentPct != null ? ' (' + d.belowConsentPct + '%)' : '')], ['Consent health score', d.consentHealthScore]]) + fixesBlock(it);
+    },
+    site: function (it) {
+      var d = it.detail;
+      return kv([['Website', d.domain], ['Last swept', fmtTime(d.lastSweptAt)], ['Site score', d.siteScore]]) + (d.findings.length ? '<h4>Findings on the last sweep</h4>' + table(['Finding', 'Severity', 'Page'], d.findings.map(function (f) { return [f.title, nice(f.severity), f.page]; })) : '') + fixesBlock(it);
+    },
+    verdict: function (it) { var d = it.detail; return kv([['Channel', d.channel], ['List', d.list], ['Fingerprint', d.fingerprint]]); },
+  };
+
+  function showPack() {
+    var p = PACK, name = who();
+    var tiles = Object.keys(p.totals || {}).map(function (k) {
+      var label = { copy: 'Copy checks', campaign: 'Campaign approvals', list: 'List checks', site: 'Site sweeps', verdict: 'Send-day verdicts' }[k] || k;
+      return '<div class="tile"><div class="k">' + esc(label) + '</div><div class="v">' + p.totals[k] + '</div></div>';
+    }).join('');
+    var h = '<div class="sheet"><div class="hd"><div><div class="eb">Evidence pack</div><h2>' + esc(name || 'Marketing compliance record') + '</h2></div>' +
+      '<div class="r"><b>' + esc(fmtTime(p.generatedAt)) + '</b>' + (p.period ? 'Records from ' + esc(fmtDay(p.period.from)) + ' to ' + esc(fmtDay(p.period.to)) : '') + '</div></div>' +
+      '<p class="lead">This pack sets out the checks ' + esc(name || 'the business') + ' made on its marketing before it went out: ' + plural(p.items.length, 'record') + ', ' + esc(p.scope) + '. Each record was made by Sendwize at the time shown, and the findings show what was raised and what was done about it.</p>' +
+      '<div class="tiles">' + tiles + '</div>' +
+      '<div class="note">Pack fingerprint: <span class="fp">' + esc(p.fingerprint) + '</span>' + (p.logged ? '. This pack is logged in Sendwize with the same fingerprint.' : '') + '</div>';
+    if (!p.items.length) h += '<p class="lead">Nothing matched, so the pack is empty.</p>';
+    p.items.forEach(function (it, n) {
+      h += '<div class="item"><h3>' + (n + 1) + '. ' + esc(it.title) + '</h3>' +
+        '<div class="meta"><span class="chip">' + esc(it.kindLabel) + '</span><span class="chip ' + esc(it.tone) + '">' + esc(it.outcome) + '</span>Recorded ' + esc(fmtTime(it.recordedAt || it.date)) + '</div>' +
+        (DETAIL[it.kind] ? DETAIL[it.kind](it) : '') +
+        '<div class="seal">Record ' + esc(it.id) + ' · seal <span>' + esc(it.seal) + '</span></div></div>';
+    });
+    h += '<div class="foot">Built by Sendwize from the records it kept as each check was made. A record\'s seal is a SHA-256 fingerprint of what this pack shows for it, with its record id and the time it was made; if the record changed later, a new pack would show a different seal. The pack fingerprint covers every seal in order. This pack is a record of checks made, not legal advice.</div></div>';
+    document.getElementById('pack').innerHTML = h;
+    document.getElementById('vault').style.display = 'none';
+    document.getElementById('packView').style.display = '';
+    window.scrollTo({ top: 0 });
+  }
+  document.getElementById('backBtn').onclick = function () { document.getElementById('packView').style.display = 'none'; document.getElementById('vault').style.display = ''; };
+  document.getElementById('printBtn').onclick = function () { window.print(); };
+  document.getElementById('jsonBtn').onclick = function () {
+    if (!PACK) return;
+    var blob = new Blob([JSON.stringify(PACK, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sendwize-evidence-pack-' + PACK.generatedAt.slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  };
+
+  async function init() {
+    if (!userId) { document.getElementById('list').innerHTML = '<div class="msg">Open the evidence vault from your dashboard.</div>'; return; }
+    var q = params.get('q'); if (q) document.getElementById('q').value = q.slice(0, 100);
+    api('/api/workspaces?action=current').then(function (j) { WSP = j && j.workspace || null; }).catch(function () {});
+    await load();
+  }
+  init();
+})();
+</script>
+</body>
+</html>

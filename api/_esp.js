@@ -12,6 +12,10 @@
 //   lists(key)               → [{ id, name, count }]
 //   contacts(key, listId, o) → { headers, rows, truncated, total }
 //   campaigns(key, o)        → { headers, rows }    one row per sent campaign
+//   drafts(key)              → [{ id, name, subject, status, sendAt, list, updatedAt }]
+//                              emails not sent yet: drafts and scheduled
+//   draft(key, id)           → { id, name, subject, previewText, from, text, links, status, sendAt, list }
+//                              the email itself, as text the Copy Checker reads
 //
 // Keys are stored encrypted (AES-256-GCM) with CONNECTIONS_SECRET, or the
 // internal secret if that isn't set. Read-only keys are enough and are
@@ -68,9 +72,66 @@ async function getJson(url, init, provider, { forbidden } = {}) {
   return r.json();
 }
 
+
+// ── Email content → text the Copy Checker reads ──────────────
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', pound: '£', euro: '€', copy: '©', reg: '®', trade: '™', hellip: '…', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', bull: '•', middot: '·' };
+const decode = s => String(s || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }
+  return ENTITIES[e.toLowerCase()] ?? m;
+});
+// Merge tags read as placeholders, so "Hi *|FNAME|*" doesn't look like a typo
+const mergeTags = s => String(s || '')
+  .replace(/\*\|\s*([A-Z0-9_:]+)\s*\|\*/g, (m, t) => `[${t.toLowerCase().replace(/_/g, ' ')}]`)
+  .replace(/\{\{\s*([^}|]+?)\s*(\|[^}]*)?\}\}/g, (m, t) => `[${t.replace(/^(contact|person|first_name)\./, '').replace(/[._]/g, ' ').trim()}]`)
+  .replace(/\{%[^%]*%\}/g, '');
+
+export function emailText(html) {
+  const links = [];
+  let s = String(html || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(head|style|script|title|noscript)\b[\s\S]*?<\/\1>/gi, '')
+    // Hidden preheader blocks repeat the preview text, which is sent separately
+    .replace(/<(div|span)\b[^>]*display\s*:\s*none[^>]*>[\s\S]*?<\/\1>/gi, '');
+  s = s.replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (m, href, inner) => {
+    const label = decode(inner.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const url = decode(href).trim();
+    if (/^https?:\/\//i.test(url) && links.length < 40 && !links.some(l => l.url === url)) links.push({ url, text: label.slice(0, 80) });
+    return inner;
+  });
+  s = s.replace(/<img\b[^>]*alt\s*=\s*["']([^"']+)["'][^>]*>/gi, (m, alt) => (alt.trim() ? ` [image: ${alt.trim()}] ` : ''))
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|tr|table|blockquote|section)>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '• ')
+    .replace(/<\/t[dh]>/gi, '  ')
+    .replace(/<[^>]+>/g, '');
+  const text = mergeTags(decode(s))
+    .replace(/[ \t ]+/g, ' ')
+    .split('\n').map(l => l.trim()).filter((l, i, a) => l || (a[i - 1] && a[i - 1].trim()))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { text: text.slice(0, 20000), links };
+}
+const plainText = t => mergeTags(String(t || '')).replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+// Prefer the HTML version (what people see); fall back to the plain one
+function bodyOf(html, text) {
+  const fromHtml = emailText(html);
+  if (fromHtml.text.length >= 40 || !text) return fromHtml;
+  return { text: plainText(text), links: fromHtml.links };
+}
+const draftId = id => { const s = String(id || ''); if (!/^[A-Za-z0-9_-]{2,40}$/.test(s)) throw userError('Choose an email from the list.'); return s; };
+// Scheduled emails first, soonest at the top, then drafts newest first
+export const draftOrder = (a, b) => (a.status === 'scheduled' ? 0 : 1) - (b.status === 'scheduled' ? 0 : 1)
+  || (a.status === 'scheduled' ? String(a.sendAt || '').localeCompare(String(b.sendAt || '')) : String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+const MAX_DRAFTS = 40;
+
 // ── Klaviyo ──────────────────────────────────────────────────
 const KL = 'https://a.klaviyo.com/api';
 const klH = key => ({ Authorization: `Klaviyo-API-Key ${key}`, revision: '2024-10-15', accept: 'application/vnd.api+json', 'content-type': 'application/vnd.api+json', 'User-Agent': UA });
+
+const klScope = 'Klaviyo didn\'t allow that. Your key needs read access to Campaigns and Templates: create a read-only key (Settings → API keys) and reconnect.';
+const klStatus = st => (/^draft$/i.test(st || '') ? 'draft' : /scheduled|queued/i.test(st || '') ? 'scheduled' : null);
+const klSendAt = a => a.send_time || a.send_strategy?.options_static?.datetime || a.scheduled_at || null;
+// Revisions up to 2025 put the email under content, later ones under definition
+const klContent = m => (m && (m.content || m.definition?.content)) || {};
 
 const klaviyo = {
   name: 'Klaviyo',
@@ -163,6 +224,40 @@ const klaviyo = {
     rows.sort((a, b) => String(b[1]).localeCompare(String(a[1])));
     return { headers: CAMPAIGN_HEADERS, rows };
   },
+  // Emails not sent yet. Needs the campaigns:read scope (any read-only key has it)
+  async drafts(key) {
+    const out = [];
+    let url = `${KL}/campaigns/?filter=${encodeURIComponent("equals(messages.channel,'email')")}&include=campaign-messages&sort=-updated_at`;
+    for (let i = 0; url && i < 4 && out.length < MAX_DRAFTS; i++) {
+      const j = await getJson(url, { headers: klH(key) }, 'Klaviyo', { forbidden: klScope });
+      const msgs = new Map((j.included || []).filter(x => x.type === 'campaign-message').map(m => [m.id, m.attributes || {}]));
+      for (const c of j.data || []) {
+        const a = c.attributes || {};
+        const st = klStatus(a.status);
+        if (!st || a.archived) continue;
+        const mid = c.relationships?.['campaign-messages']?.data?.[0]?.id;
+        out.push({ id: c.id, name: a.name || 'Campaign', subject: klContent(msgs.get(mid)).subject || '', status: st, sendAt: st === 'scheduled' ? klSendAt(a) : null, list: '', updatedAt: a.updated_at || a.created_at || null });
+      }
+      url = j.links?.next || null;
+    }
+    return out.slice(0, MAX_DRAFTS);
+  },
+
+  async draft(key, id) {
+    const j = await getJson(`${KL}/campaigns/${encodeURIComponent(draftId(id))}/?include=campaign-messages`, { headers: klH(key) }, 'Klaviyo', { forbidden: klScope });
+    const a = j.data?.attributes || {};
+    const msg = (j.included || []).find(x => x.type === 'campaign-message');
+    if (!msg) throw userError('That Klaviyo campaign has no email in it yet.', 404);
+    const c = klContent(msg.attributes);
+    let html = '', text = '';
+    try {
+      const t = await getJson(`${KL}/campaign-messages/${encodeURIComponent(msg.id)}/template/`, { headers: klH(key) }, 'Klaviyo', { forbidden: klScope });
+      html = t.data?.attributes?.html || ''; text = t.data?.attributes?.text || '';
+    } catch (e) { if (e.status !== 404 && e.status !== 502) throw e; }
+    if (!html && !text) throw userError('That Klaviyo campaign has no email content yet. Add a template, then check it.', 404);
+    const st = klStatus(a.status) || 'draft';
+    return { id: j.data.id, name: a.name || 'Campaign', subject: c.subject || '', previewText: c.preview_text || '', from: [c.from_label, c.from_email ? `<${c.from_email}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? klSendAt(a) : null, list: '', ...bodyOf(html, text) };
+  },
 };
 
 // ── Mailchimp ────────────────────────────────────────────────
@@ -229,6 +324,31 @@ const mailchimp = {
     rows.sort((a, b) => String(b[1]).localeCompare(String(a[1])));
     return { headers: CAMPAIGN_HEADERS, rows };
   },
+  async drafts(key) {
+    const fields = 'campaigns.id,campaigns.type,campaigns.status,campaigns.send_time,campaigns.create_time,campaigns.settings.subject_line,campaigns.settings.title,campaigns.recipients.list_name';
+    const out = [];
+    for (const status of ['schedule', 'save']) {
+      const j = await getJson(`${mcBase(key)}/campaigns?status=${status}&count=${MAX_DRAFTS}&sort_field=create_time&sort_dir=DESC&fields=${fields}`, { headers: mcH(key) }, 'Mailchimp');
+      for (const c of j.campaigns || []) {
+        if (c.type && !['regular', 'plaintext', 'variate'].includes(c.type)) continue;
+        out.push({ id: c.id, name: c.settings?.title || c.settings?.subject_line || 'Campaign', subject: c.settings?.subject_line || '', status: status === 'schedule' ? 'scheduled' : 'draft', sendAt: status === 'schedule' ? (c.send_time || null) : null, list: c.recipients?.list_name || '', updatedAt: c.create_time || null });
+      }
+    }
+    return out.slice(0, MAX_DRAFTS);
+  },
+
+  async draft(key, id) {
+    const cid = encodeURIComponent(draftId(id));
+    const c = await getJson(`${mcBase(key)}/campaigns/${cid}?fields=id,status,send_time,settings.subject_line,settings.preview_text,settings.title,settings.from_name,settings.reply_to,recipients.list_name`, { headers: mcH(key) }, 'Mailchimp');
+    const ct = await getJson(`${mcBase(key)}/campaigns/${cid}/content`, { headers: mcH(key) }, 'Mailchimp');
+    // A/B tests keep each version under variate_contents: check the first
+    const v = ct.variate_contents?.[0] || {};
+    const html = ct.html || v.html || '', text = ct.plain_text || v.plain_text || '';
+    if (!html && !text) throw userError('That Mailchimp campaign has no content yet. Design the email, then check it.', 404);
+    const s = c.settings || {};
+    const scheduled = c.status === 'schedule' || c.status === 'paused';
+    return { id: c.id, name: s.title || s.subject_line || 'Campaign', subject: s.subject_line || '', previewText: s.preview_text || '', from: [s.from_name, s.reply_to ? `<${s.reply_to}>` : ''].filter(Boolean).join(' '), status: scheduled ? 'scheduled' : 'draft', sendAt: scheduled ? (c.send_time || null) : null, list: c.recipients?.list_name || '', ...bodyOf(html, text) };
+  },
 };
 
 // ── HubSpot (private app access token) ───────────────────────
@@ -244,9 +364,33 @@ const hsRow = p => [
   num(p.total_revenue), p.hs_email_hard_bounce_reason_enum ? 'bounced' : '',
 ];
 
+const hsStatus = st => (/SCHEDULED/i.test(st || '') ? 'scheduled' : /DRAFT/i.test(st || '') && !/AUTOMATED/i.test(st || '') ? 'draft' : null);
+// HubSpot keeps an email as modules (widgets). Their text sits in html,
+// text or value fields; collect them in order, preview text separately.
+function hsHtml(content) {
+  const parts = [];
+  let preview = '';
+  const seen = new Set();
+  const walk = (node, depth, name) => {
+    if (!node || depth > 8 || seen.has(node)) return;
+    if (typeof node !== 'object') return;
+    seen.add(node);
+    if (Array.isArray(node)) { node.forEach(n => walk(n, depth + 1, name)); return; }
+    for (const [k, v] of Object.entries(node)) {
+      if (typeof v === 'string') {
+        if (/preview/i.test(name || '') && /^(value|text|html)$/.test(k) && v.trim()) preview = preview || v.replace(/<[^>]+>/g, '').trim();
+        else if (/^(html|text|value|rich_text)$/.test(k) && /[A-Za-z]{3}/.test(v) && !/^https?:\/\//.test(v.trim())) parts.push(v);
+      } else walk(v, depth + 1, /preview/i.test(k) ? k : name);
+    }
+  };
+  walk(content?.widgets || content, 0, '');
+  if (content?.flexAreas && content?.widgets) walk(content.flexAreas, 0, '');
+  return { html: [...new Set(parts)].map(p => (/<[a-z]/i.test(p) ? p : `<p>${p}</p>`)).join('\n'), preview };
+}
+
 const hubspot = {
   name: 'HubSpot',
-  keyHint: 'A private app access token starting pat- (Settings → Integrations → Private apps, with the crm.objects.contacts.read, crm.lists.read and content scopes).',
+  keyHint: 'A private app access token starting pat- (Settings → Integrations → Private apps, with the crm.objects.contacts.read, crm.lists.read and content scopes. The content scope also lets Sendwize check emails before they send).',
   checkFormat: k => /^pat-[a-z0-9]{2,6}-[a-f0-9-]{30,}$/i.test(k),
 
   async verify(key) {
@@ -311,6 +455,29 @@ const hubspot = {
     }
     rows.sort((a, b) => String(b[1]).localeCompare(String(a[1])));
     return { headers: CAMPAIGN_HEADERS, rows };
+  },
+  async drafts(key) {
+    const out = [];
+    let after = null;
+    for (let i = 0; i < 3 && out.length < MAX_DRAFTS; i++) {
+      const j = await getJson(`${HS}/marketing/v3/emails?limit=100&sort=-updatedAt${after ? `&after=${encodeURIComponent(after)}` : ''}`, { headers: hsH(key) }, 'HubSpot', { forbidden: hsScope('content') });
+      for (const e of j.results || []) {
+        const st = hsStatus(e.state);
+        if (!st || e.archived) continue;
+        out.push({ id: String(e.id), name: e.name || e.subject || 'Email', subject: e.subject || '', status: st, sendAt: st === 'scheduled' ? (e.publishDate || null) : null, list: '', updatedAt: e.updatedAt || e.createdAt || null });
+      }
+      after = j.paging?.next?.after || null;
+      if (!after) break;
+    }
+    return out.slice(0, MAX_DRAFTS);
+  },
+
+  async draft(key, id) {
+    const e = await getJson(`${HS}/marketing/v3/emails/${encodeURIComponent(draftId(id))}`, { headers: hsH(key) }, 'HubSpot', { forbidden: hsScope('content') });
+    const { html, preview } = hsHtml(e.content);
+    if (!html) throw userError('That HubSpot email has no content yet. Add some, then check it.', 404);
+    const st = hsStatus(e.state) || 'draft';
+    return { id: String(e.id), name: e.name || e.subject || 'Email', subject: e.subject || '', previewText: preview || e.previewText || '', from: [e.from?.fromName, e.from?.replyTo ? `<${e.from.replyTo}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? (e.publishDate || null) : null, list: '', ...bodyOf(html, '') };
   },
 };
 

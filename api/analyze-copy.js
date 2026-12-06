@@ -733,6 +733,20 @@ function contentHash(userId, contentType, content, extra = '') {
 }
 
 // The saved answer for identical copy, so a re-run never gives a different verdict
+// Links a check to the email it came from (connections.js lists it next to
+// that email). Separate and non-fatal, so checks still save before the
+// SourceRef field is added in Airtable.
+async function tagSource(recordId, sourceRef) {
+  try {
+    const r = await fetch(`https://api.airtable.com/v0/${process.env.BASE_ID}/AI_Compliance_Checks/${recordId}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${process.env.AIRTABLE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { SourceRef: sourceRef } }),
+    });
+    if (!r.ok) console.warn('SourceRef not saved (add the field to AI_Compliance_Checks):', r.status);
+  } catch (e) { console.warn('SourceRef save (non-fatal):', e.message); }
+}
+
 async function loadSameCheck(userId, hash) {
   const formula = `AND({UserID}=${fq(userId)},{ContentHash}=${fq(hash)})`;
   const r = await fetch(`https://api.airtable.com/v0/${process.env.BASE_ID}/AI_Compliance_Checks?filterByFormula=${encodeURIComponent(formula)}&maxRecords=1&sort%5B0%5D%5Bfield%5D=CheckDate&sort%5B0%5D%5Bdirection%5D=desc`, {
@@ -895,6 +909,8 @@ export default async function handler(req, res) {
     let content = String(req.body?.content || '').trim();
     const from = String(req.body?.from || '').trim().slice(0, 200);
     const campaignName = String(req.body?.campaignName || '').trim().slice(0, 120);
+    // An email pulled from Mailchimp, Klaviyo or HubSpot ("mailchimp:<id>")
+    const sourceRef    = /^(mailchimp|klaviyo|hubspot):[A-Za-z0-9_-]{2,40}$/.test(String(req.body?.sourceRef || '')) ? String(req.body.sourceRef) : '';
     if (!userId)      return res.status(400).json({ error: 'Missing userId' });
     if (!contentType) return res.status(400).json({ error: 'Missing contentType' });
     if (!CONTENT_TYPES.includes(contentType)) return res.status(400).json({ error: 'Invalid contentType' });
@@ -949,6 +965,7 @@ export default async function handler(req, res) {
       if (same) {
         const violations = same.analysis.violations;
         const call = sendCall(violations);
+        if (sourceRef && same.fields.SourceRef !== sourceRef) await tagSource(same.id, sourceRef);
         return res.status(200).json({
           score: same.fields.RiskScore ?? copyScore(violations), verdict: call.label, violations,
           summary: same.analysis.summary || '', fixedVersion: same.fields.FixedVersion || '', content_kind: same.analysis.contentKind || 'marketing',
@@ -1069,6 +1086,7 @@ export default async function handler(req, res) {
         }}]})
       });
       if (saveRes.ok) savedRecordId = (await saveRes.json()).records?.[0]?.id ?? null;
+      if (savedRecordId && sourceRef) await tagSource(savedRecordId, sourceRef);
       else console.error('AI_Compliance_Checks save failed:', saveRes.status);
     } catch (err) {
       console.error('AI_Compliance_Checks save error:', err);
