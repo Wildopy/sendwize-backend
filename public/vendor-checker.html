@@ -495,6 +495,101 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
 .live-page-url{font-weight:600;word-break:break-all}
 .live-page-res{margin-top:5px;color:var(--tm);line-height:1.5}
 
+
+/* ── v2 watchdog (Dec 2026) ───────────────────────────────── */
+.hero{display:grid;grid-template-columns:1.25fr 1fr;background:var(--w);border:1px solid var(--b);border-radius:var(--rad);box-shadow:var(--sh);overflow:hidden;margin-bottom:28px}
+.hero-l{padding:22px 24px;background:linear-gradient(180deg,#fff8f0,#fff4ec);border-right:1px solid var(--b);position:relative}
+.hero-l::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--o)}
+.hero-big{font-size:34px;font-weight:800;letter-spacing:-1.2px;line-height:1.05}
+.hero-big span{color:var(--o)}
+.hero-why{font-size:13.5px;color:var(--tm);margin-top:8px;line-height:1.5}
+.hero-pulse{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--tm);margin-top:14px;font-weight:500}
+.hero-pulse i.dot{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 0 4px rgba(22,163,74,.15)}
+.hero-r{display:grid;grid-template-columns:repeat(3,1fr)}
+.hero-t{padding:20px 16px;border-right:1px solid var(--b)}.hero-t:last-child{border-right:none}
+.hero-t .l{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.11em;color:var(--mu);margin-bottom:8px}
+.hero-t .n{font-size:28px;font-weight:800;line-height:1}
+.hero-t .s{font-size:11px;color:var(--mu);margin-top:6px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.hero-l{border-right:none;border-bottom:1px solid var(--b)}.hero-big{font-size:27px}}
+.sec-h{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.11em;color:var(--tm);margin:0 2px 12px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sec-h small{font-size:12px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--mu)}
+.qc{background:var(--w);border:1px solid var(--b);border-radius:var(--rad);box-shadow:var(--sh);padding:20px 22px;display:grid;grid-template-columns:1fr 1.1fr;gap:22px;margin-bottom:28px;align-items:start}
+@media(max-width:760px){.qc{grid-template-columns:1fr}}
+.qc h3{font-size:17px;letter-spacing:-.3px;margin-bottom:6px}
+.qc p{font-size:13px;color:var(--tm);line-height:1.55}
+.qc-in{display:flex;gap:8px;margin-top:14px}
+.qc-in input{flex:1;min-width:0;font-family:inherit;font-size:14px;padding:10px 13px;border:1.5px solid var(--bm);border-radius:10px}
+.qc-in input:focus{outline:none;border-color:var(--o)}
+.qc-hint{font-size:11px;color:var(--mu);margin-top:8px;line-height:1.5}
+.qc-res{border:1px solid var(--b);border-radius:10px;padding:15px;background:var(--surface)}
+.qc-res.empty{display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:12.5px;min-height:150px;text-align:center;border-style:dashed}
+.qc-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.qc-h b{font-size:15px}.qc-h small{display:block;font-size:11px;color:var(--mu);font-weight:500;margin-top:2px}
+.ln{display:flex;gap:10px;font-size:12.5px;line-height:1.45;padding:7px 0;border-top:1px dashed var(--b)}
+.ln:first-of-type{border-top:none}
+.ln .ic{flex-shrink:0;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-top:1px}
+.ic.g{background:var(--gb);color:var(--g)}.ic.y{background:var(--yb);color:var(--y)}.ic.r{background:var(--rb);color:var(--r)}.ic.mu{background:#f1efea;color:var(--mu)}
+.ln b{font-weight:600}.ln span{color:var(--tm)}
+.qc-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.alerts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:28px}
+@media(max-width:760px){.alerts{grid-template-columns:1fr}}
+.al{background:var(--w);border:1px solid var(--b);border-radius:var(--rad);box-shadow:var(--sh);padding:15px;display:flex;flex-direction:column;gap:7px;border-top:3px solid var(--bm)}
+.al.r{border-top-color:var(--r)}.al.y{border-top-color:var(--y)}.al.g{border-top-color:var(--g)}
+.al .when{font-size:11px;color:var(--mu);font-weight:600}
+.al .what{font-size:14px;font-weight:600;line-height:1.35}
+.al .why{font-size:12px;color:var(--tm);line-height:1.5}
+.al-empty{background:var(--w);border:1px dashed var(--bm);border-radius:var(--rad);padding:16px;font-size:12.5px;color:var(--tm);margin-bottom:28px;line-height:1.55}
+.site-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--b);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12.5px;color:var(--tm)}
+.site-bar input{flex:1;min-width:180px;font-family:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--bm);border-radius:8px}
+.site-bar b{color:var(--t)}
+.checks4{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:6px}
+@media(max-width:760px){.checks4{grid-template-columns:1fr}}
+.ck{border:1px solid var(--b);background:var(--w);border-radius:10px;padding:12px 14px}
+.ck-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.ck-h b{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--tm)}
+.ck .dot{width:9px;height:9px;border-radius:50%;background:var(--bm)}
+.ck .dot.ok{background:var(--g)}.ck .dot.warn{background:var(--y)}.ck .dot.bad{background:var(--r)}
+.ck .risk-row{padding:9px 0}.ck .risk-row:last-child{border-bottom:none}
+.ck .q{font-size:12px;color:var(--tm);background:#f6f4ef;border-left:3px solid var(--bm);padding:6px 9px;margin-top:6px;border-radius:0 6px 6px 0;font-style:italic}
+.ck-src{font-size:11px;color:var(--mu);margin-top:6px}
+.trace{background:var(--w);border:1px solid var(--b);border-radius:var(--rad);box-shadow:var(--sh);padding:20px 22px;margin:28px 0}
+.trace h3{font-size:17px;letter-spacing:-.3px;margin-bottom:4px}
+.trace>p{font-size:13px;color:var(--tm);line-height:1.55;max-width:640px}
+.tr-row{border-top:1px solid var(--b);margin-top:14px;padding-top:14px}
+.tr-name{font-size:14px;font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chain{display:grid;grid-template-columns:1fr 26px 1.3fr 26px 1fr;align-items:stretch}
+@media(max-width:760px){.chain{grid-template-columns:1fr}.chain .arr{transform:rotate(90deg);height:24px}}
+.chain .arr{display:flex;align-items:center;justify-content:center;color:var(--mu);font-weight:700}
+.node{border:1px solid var(--b);border-radius:10px;padding:12px;background:var(--surface);min-width:0}
+.node .k{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.11em;color:var(--mu);margin-bottom:6px}
+.node .v{font-size:15px;font-weight:700}
+.node .s{font-size:12px;color:var(--tm);margin-top:4px;line-height:1.45;word-break:break-word}
+.node.r{border-color:var(--rc);background:var(--rb)}.node.r .v{color:var(--r)}
+.node.g{border-color:var(--gc);background:var(--gb)}.node.g .v{color:var(--g)}
+.node.y{border-color:var(--yc);background:var(--yb)}.node.y .v{color:#a16207}
+.tr-in{display:flex;gap:8px;flex-wrap:wrap}
+.tr-in input{flex:1;min-width:200px;font-family:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--bm);border-radius:8px}
+.drawer{background:var(--w);border:1px solid var(--b);border-radius:var(--rad);box-shadow:var(--sh);overflow:hidden;margin-bottom:28px}
+.drawer-h{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+.drawer-h .ic2{width:38px;height:38px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--tm)}
+.drawer-h b{font-size:15px}.drawer-h p{font-size:12.5px;color:var(--tm);margin-top:2px}
+.drawer-h .btn{margin-left:auto}
+.ev{display:grid;grid-template-columns:repeat(3,1fr)}
+@media(max-width:760px){.ev{grid-template-columns:1fr}.ev .evc{border-right:none;border-bottom:1px solid var(--b)}}
+.evc{padding:14px 18px;border-right:1px solid var(--b)}.evc:last-child{border-right:none}
+.evc .k{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.11em;color:var(--mu);margin-bottom:8px}
+.evl{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px dashed var(--b)}
+.evl:first-of-type{border-top:none}
+.evl span:first-child{color:var(--tm);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evl .ok{color:var(--g);font-weight:600}.evl .warn{color:var(--y);font-weight:600}.evl .bad{color:var(--r);font-weight:600}.evl .unknown{color:var(--mu);font-weight:600}
+.self{background:#1c1a17;color:#f4f3f0;border-radius:var(--rad);padding:20px 22px;display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin-bottom:28px;align-items:center}
+@media(max-width:760px){.self{grid-template-columns:1fr}}
+.self h3{font-size:17px;letter-spacing:-.3px;margin-bottom:6px;color:#fff}
+.self p{font-size:13px;color:#cfccc6;line-height:1.55}
+.self-asks{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:12px 14px;font-size:12.5px}
+.self-asks .evl{border-top-color:rgba(255,255,255,.12)}.self-asks .evl span:first-child{color:#e7e4de}
+.ask-box{width:100%;min-height:200px;font-family:inherit;font-size:12.5px;line-height:1.5;padding:10px;border:1px solid var(--bm);border-radius:8px;resize:vertical}
+.setup-note{background:var(--yb);border:1px solid var(--yc);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#854d0e;margin-bottom:18px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -521,6 +616,19 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
   </div>
 </div>
 
+<div class="modal-bg" id="askModal">
+  <div class="modal">
+    <h2 id="askTitle">Ask them to fix it</h2>
+    <p class="modal-sub" id="askSub">Send this from your own email. The link shows them each issue and lets them re-check once it's fixed.</p>
+    <textarea class="ask-box" id="askBody" readonly></textarea>
+    <div class="modal-foot">
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('askModal').classList.remove('open')">Close</button>
+      <button class="btn btn-ghost btn-sm" onclick="copyAsk()"><i class="ph ph-copy"></i>Copy</button>
+      <a class="btn btn-primary btn-sm" id="askMail" href="#">Open in my email <i class="ph ph-arrow-right"></i></a>
+    </div>
+  </div>
+</div>
+
 <div class="gate-screen" id="gateScreen">
   <div class="gate-card">
     <div class="gate-logo">sendwize</div>
@@ -535,25 +643,42 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
 
   <div class="intro">
     <div class="intro-eyebrow">Third parties</div>
-    <h1 class="intro-title">Who gets your customers' data, and what it could cost you</h1>
-    <p class="intro-sub">Sendwize fills this in from your website and your lists. Each platform, partner and affiliate gets a plain verdict, a &pound; figure and the one thing to do next.</p>
+    <h1 class="intro-title">Everyone you work with, checked.</h1>
+    <p class="intro-sub">The partners, affiliates and platforms behind your marketing. Sendwize checks each one's regulator record, how they market, and how they market you. Then it keeps watching.</p>
   </div>
 
-  <div class="sum-strip" id="sumStrip">
-    <div class="sum-tile money">
-      <div class="sum-label">Could cost you</div>
-      <div class="sum-num" id="sumMoney">&mdash;</div>
-      <div class="sum-sub" id="sumMoneySub">Loading&hellip;</div>
+  <div id="setupNote"></div>
+
+  <div class="hero" id="hero">
+    <div class="hero-l">
+      <div class="hero-big" id="heroBig">Loading&hellip;</div>
+      <div class="hero-why" id="heroWhy"></div>
+      <div class="hero-pulse" id="heroPulse"></div>
     </div>
-    <div class="sum-tile"><div class="sum-label">Stop using</div><div class="sum-num r" id="sumStop">&mdash;</div><div class="sum-sub">act this week</div></div>
-    <div class="sum-tile"><div class="sum-label">Fix this</div><div class="sum-num y" id="sumFix">&mdash;</div><div class="sum-sub">one step each</div></div>
-    <div class="sum-tile"><div class="sum-label">Keep</div><div class="sum-num g" id="sumKeep">&mdash;</div><div class="sum-sub">no open risks</div></div>
-    <div class="sum-tile"><div class="sum-label">Third-party score</div><div class="sum-num mu" id="sbTotal">&mdash;</div><div class="sum-sub" id="sbTotalSub">out of 100</div></div>
+    <div class="hero-r">
+      <div class="hero-t"><div class="l">Cut ties</div><div class="n" style="color:var(--r)" id="sumStop">&mdash;</div><div class="s">act this week</div></div>
+      <div class="hero-t"><div class="l">Watch</div><div class="n" style="color:var(--y)" id="sumFix">&mdash;</div><div class="s">one step each</div></div>
+      <div class="hero-t"><div class="l">Safe</div><div class="n" style="color:var(--g)" id="sumKeep">&mdash;</div><div class="s">nothing to do</div></div>
+    </div>
   </div>
+
+  <div class="sec-h">Check before you sign <small>Works on anyone, even if you don't work with them yet</small></div>
+  <div class="qc">
+    <div>
+      <h3>Thinking of working with someone?</h3>
+      <p>Paste their website (or just their name). In about 30 seconds you'll know if they've been in trouble, how they collect sign-ups, and whether their marketing would put your name at risk.</p>
+      <div class="qc-in"><input id="qcInput" placeholder="leadpartner.co.uk" onkeydown="if(event.key==='Enter')runQuick()" aria-label="Company website or name"><button class="btn btn-primary" id="qcBtn" onclick="runQuick()"><i class="ph ph-magnifying-glass icon-16"></i>Check</button></div>
+      <div class="qc-hint">Public pages only. We never log in anywhere, we respect robots.txt. Facebook and Instagram checks are coming soon.</div>
+    </div>
+    <div class="qc-res empty" id="qcRes">Their result shows here.</div>
+  </div>
+
+  <div class="sec-h">What changed this month <small>We re-check everyone monthly, and tell you the day a regulator acts against one of them</small></div>
+  <div id="alertsWrap"></div>
 
   <div id="foundCard"></div>
 
-  <div class="section-title">Choose a type</div>
+  <div class="section-title">Who you work with</div>
   <div class="type-grid" id="typeGrid">
     <button class="type-card on" data-type="processors" onclick="pickType('processors')">
       <div class="type-card-top">
@@ -585,7 +710,7 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
         <span class="type-card-arrow"><i class="ph ph-arrow-right icon-16"></i></span>
       </div>
       <div class="type-card-name">Affiliates &amp; influencers</div>
-      <div class="type-card-desc">Anyone promoting you: posts, cashback, voucher and comparison sites.</div>
+      <div class="type-card-desc">Anyone promoting you: creators, cashback, voucher and comparison sites.</div>
       <div class="type-card-meta">
         <span class="type-card-count"><strong id="tcAffN">0</strong> listed</span>
         <span class="type-card-status tc-status-empty" id="tcAffPill"><span class="tc-status-dot"></span>None yet</span>
@@ -623,13 +748,27 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
     </div>
   </div>
 
-  <div class="section-title mt">What we are watching</div>
+  <div id="traceWrap"></div>
+
+  <div class="sec-h">Get partners to fix it themselves</div>
+  <div class="self" id="selfWrap">
+    <div>
+      <h3>One link. They see their issues and fix them.</h3>
+      <p>Open anyone on Watch or Cut ties and choose “Ask them to fix it”. We write the email. They open their own free check (no account needed), see exactly what's wrong and re-check once it's fixed. You get proof you asked, saved to your evidence.</p>
+    </div>
+    <div class="self-asks" id="selfAsks">No requests sent yet.</div>
+  </div>
+
+  <div class="sec-h">If a regulator asks</div>
+  <div class="drawer" id="drawer"></div>
+
+  <div class="section-title mt">Regulator news</div>
   <div class="mon-section" id="monSection" onclick="toggleMon(event)">
     <div class="mon-hdr">
       <div class="mon-hdr-left">
         <span class="mon-hdr-icon"><i class="ph ph-broadcast icon-20"></i></span>
         <div>
-          <div class="mon-hdr-title">Alerts and regulator news across your third parties</div>
+          <div class="mon-hdr-title">Regulator news and your watch feed</div>
           <div class="mon-hdr-meta" id="monMeta">Click to expand</div>
         </div>
       </div>
@@ -644,7 +783,7 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
     </div>
   </div>
 
-    <p class="disc">Not legal advice. &pound; figures come from comparable published ICO cases for your turnover and sector; they are not a prediction. ASA and CMA risks are shown as risks, never as a fine. Check anything important directly with the third party.</p>
+    <p class="disc">Not legal advice. We read public pages only: we never log in, we respect robots.txt, Facebook and Instagram checks are coming soon, and we keep findings, not copies. Regulator records come from the ICO, ASA and CMA. Check anything important directly with the third party.</p>
 </div>
 
 <footer class="sw-ph-footer">
@@ -902,13 +1041,22 @@ function loadAll(opts) {
     S.totals = d.totals || {};
     S.profile = d.profile || {};
     S.sources = d.sources || {};
+    S.alerts = d.alerts || [];
+    S.watching = d.watching || {};
+    S.evidence = d.evidence || {};
+    S.setup = d.setup || {};
     if (d.tradingName) S.tradingName = d.tradingName;
     if (d.added && d.added.length) S.added = (S.added||[]).concat(d.added);
     hideLoading();
     renderSummary();
     renderFound();
+    renderAlerts();
     updateTypeCards();
     renderWorkArea();
+    renderTrace();
+    renderSelf();
+    renderDrawer();
+    renderSetup();
     if (selId[currentType]) {
       var still = S[currentType].some(function(r){ return r.id===selId[currentType]; });
       if (still) showDetail(selId[currentType], opts.tab); else closeDetail();
@@ -937,28 +1085,236 @@ function loadScore() {
 function money(n) { return '£'+fmtNum(n); }
 function profileLink() { return APP_URL+'/profile.html?userId='+encodeURIComponent(userId); }
 
+function allRecords() {
+  return [].concat(
+    S.partners.map(function(r){ return {t:'partners', r:r}; }),
+    S.affiliates.map(function(r){ return {t:'affiliates', r:r}; }),
+    S.processors.map(function(r){ return {t:'processors', r:r}; }));
+}
 function renderSummary() {
-  var t = S.totals || {};
-  var m = document.getElementById('sumMoney'), sub = document.getElementById('sumMoneySub');
-  var listed = S.processors.length + S.partners.length + S.affiliates.length;
-  if (!S.profile.complete) {
-    m.textContent = '—'; m.className = 'sum-num mu';
-    sub.innerHTML = 'Fill in <a href="'+profileLink()+'">your business details</a> to see &pound; figures. They depend on your turnover and sector.';
-  } else if (!listed) {
-    m.textContent = '£0'; m.className = 'sum-num';
-    sub.textContent = 'Nothing listed yet';
+  var t = S.totals || {}, w = S.watching || {};
+  var total = S.processors.length + S.partners.length + S.affiliates.length;
+  var need = (t.stop||0) + (t.fix||0);
+  var big = document.getElementById('heroBig'), why = document.getElementById('heroWhy'), pulse = document.getElementById('heroPulse');
+  if (!total) {
+    big.innerHTML = 'No one added <span>yet</span>';
+    why.textContent = 'Run Site Sweep and List health and we add the platforms and partners we find. Or check someone below before you sign.';
+  } else if (!need) {
+    big.innerHTML = 'All <span>'+total+'</span> look safe';
+    why.textContent = 'Nothing worrying found in their records, their marketing or how they market you. We keep watching.';
   } else {
-    m.textContent = money(t.likely||0); m.className = 'sum-num'+(t.likely?' r':' g');
-    sub.textContent = (t.likely ? 'Most likely, if the ICO acted on all of it. Range '+money(t.low)+'–'+money(t.high)+'.' : 'No open data protection risks.')
-      + (t.paperwork ? ' Missing contracts add about '+money(t.paperwork)+'.' : '');
+    big.innerHTML = '<span>'+need+'</span> of your '+total+' need'+(need===1?'s':'')+' a look';
+    var worst = allRecords().filter(function(x){ return x.r.a && x.r.a.verdict!=='keep'; })
+      .sort(function(a,b){ var o={stop:0,fix:1}; return o[a.r.a.verdict]-o[b.r.a.verdict]; })[0];
+    why.textContent = worst ? getNameT(worst.t, worst.r.fields)+': '+worst.r.a.headline+(/[.!?]$/.test(worst.r.a.headline)?'':'.')+' Start there.' : '';
   }
+  pulse.innerHTML = total ? '<i class="dot"></i>Watching '+total+(w.lastCheck ? ' · last outside check '+fmtDate(w.lastCheck) : ' · add websites so we can check them from the outside') : '';
   document.getElementById('sumStop').textContent = t.stop||0;
   document.getElementById('sumFix').textContent = t.fix||0;
   document.getElementById('sumKeep').textContent = t.keep||0;
 }
+function getNameT(t, f) { return t==='processors' ? (f.VendorName||'') : t==='partners' ? (f.PartnerName||'') : (f.AffiliateName||''); }
+var TYPE_OF = { processors:'platform', partners:'partner', affiliates:'affiliate' };
+var LIST_OF = { platform:'processors', partner:'partners', affiliate:'affiliates' };
+
+function renderSetup() {
+  var el = document.getElementById('setupNote');
+  el.innerHTML = S.setup && S.setup.watchField === false ? '<div class="setup-note"><strong>One Airtable change needed.</strong> Add a long text field called <code>WatchJson</code> to Vendor_Register, Partner_Register and Affiliate_Register so we can save outside checks.</div>' : '';
+}
+
+// ── Check before you sign ─────────────────────────────────────
+var lastQuick = null;
+function lnHtml(l) {
+  var ic = { g:'✓', y:'!', r:'✕', mu:'·' }[l.tone] || '·';
+  return '<div class="ln"><span class="ic '+l.tone+'">'+ic+'</span><div><b>'+escH(l.title)+'</b> <span>'+escH(l.text||'')+'</span>'+(l.url?' <a href="'+escH(l.url)+'" target="_blank" rel="noopener" style="font-size:11.5px">Source</a>':'')+'</div></div>';
+}
+function runQuick() {
+  var q = document.getElementById('qcInput').value.trim();
+  if (q.length < 3) { showToast('Type their website or name','er'); return; }
+  var res = document.getElementById('qcRes'), btn = document.getElementById('qcBtn');
+  res.className = 'qc-res empty'; res.innerHTML = '<div><div class="loading-spin" style="margin:0 auto 10px"></div>Checking regulator records and reading their public pages…</div>';
+  btn.disabled = true;
+  swFetch(APP_URL+'/api/third-parties?action=quick-check', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId:userId, query:q }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      btn.disabled = false;
+      if (d.error) { res.className='qc-res empty'; res.textContent = d.error; return; }
+      lastQuick = d;
+      res.className = 'qc-res';
+      res.innerHTML = '<div class="qc-h"><div><b>'+escH(d.name)+'</b><small>'+escH(d.host||'Name only')+' · checked just now</small></div><span class="vpill '+d.tone+'"><span class="tc-status-dot"></span>'+escH(d.verdictLabel)+'</span></div>'
+        + d.lines.map(lnHtml).join('')
+        + '<div class="qc-acts"><span style="font-size:11.5px;color:var(--mu);align-self:center">Add to my list as</span>'
+        + '<button class="btn btn-ghost btn-xs" onclick="addChecked(\'partner\')">Lead partner</button>'
+        + '<button class="btn btn-ghost btn-xs" onclick="addChecked(\'affiliate\')">Affiliate</button>'
+        + '<button class="btn btn-ghost btn-xs" onclick="addChecked(\'platform\')">Platform</button></div>';
+    }).catch(function(e){ btn.disabled = false; res.className='qc-res empty'; res.textContent = 'Could not check: '+e.message; });
+}
+function addChecked(kind) {
+  if (!lastQuick) return;
+  swFetch(APP_URL+'/api/third-parties?action=add-checked', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ userId:userId, kind:kind, name:lastQuick.name, website:lastQuick.website, outside:lastQuick.outside }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.error) { showToast(d.error,'er'); return; }
+      showToast(lastQuick.name+' added and saved to your evidence','ok');
+      currentType = LIST_OF[kind]; selId[currentType] = d.item && d.item.id;
+      document.querySelectorAll('.type-card').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-type')===currentType); });
+      loadAll({ quiet:true, discover:false });
+    });
+}
+
+// ── What changed ──────────────────────────────────────────────
+function renderAlerts() {
+  var el = document.getElementById('alertsWrap'), list = S.alerts || [];
+  if (!list.length) {
+    var w = S.watching || {};
+    el.innerHTML = '<div class="al-empty"><strong>Nothing new.</strong> '+(w.withSite ? 'We are watching '+w.withSite+' third part'+(w.withSite!==1?'ies':'y')+' from the outside and will show changes here the day they happen.' : 'Add a website to a partner or affiliate (open it below) and we start watching how they market, and tell you here when something changes.')+'</div>';
+    return;
+  }
+  el.innerHTML = '<div class="alerts">'+list.slice(0,6).map(function(a){
+    var src = { record:'regulator', marketing:'their website', consent:'their sign-up page', fixed:'fixed', ask:'you asked', added:'added' }[a.kind] || '';
+    return '<div class="al '+escH(a.tone||'')+'"><div class="when">'+escH(ago(a.at))+(src?' · '+src:'')+'</div><div class="what">'+escH(a.title)+'</div>'
+      + (a.text ? '<div class="why">'+escH(a.text)+'</div>' : '')
+      + '<button class="btn btn-ghost btn-xs" style="align-self:flex-start" onclick="openFrom(\''+escJ(a.type)+'\',\''+escJ(a.recordId)+'\')">Open '+escH(a.name)+' <i class="ph ph-arrow-right"></i></button></div>';
+  }).join('')+'</div>';
+}
+function ago(d) {
+  if (!d) return '';
+  var days = Math.floor((Date.now() - new Date(d).getTime())/86400000);
+  return days<=0 ? 'Today' : days===1 ? 'Yesterday' : days+' days ago';
+}
+function openFrom(type, recordId) {
+  var t = LIST_OF[type] || type;
+  if (currentType!==t) pickType(t);
+  showDetail(recordId);
+}
+
+// ── Where your contacts came from ─────────────────────────────
+function renderTrace() {
+  var el = document.getElementById('traceWrap');
+  var rows = [].concat(
+    S.partners.map(function(r){ return {t:'partner', r:r}; }),
+    S.affiliates.map(function(r){ return {t:'affiliate', r:r}; })
+  ).filter(function(x){ return x.r.a && (x.r.a.performance || (x.r.a.risks||[]).some(function(k){ return k.key==='consent'; })); });
+  if (!rows.length) { el.innerHTML = ''; return; }
+  rows.sort(function(a,b){ return ((b.r.a.performance||{}).count||0) - ((a.r.a.performance||{}).count||0); });
+  el.innerHTML = '<div class="sec-h">Where your contacts came from</div><div class="trace"><h3>Trace contacts back to the page that signed them up</h3>'
+    + '<p>Consent a partner collects only covers your marketing if their sign-up page named you. Paste the page that collected the contacts and we read what people actually agreed to.</p>'
+    + rows.slice(0,5).map(traceRowHtml).join('') + '</div>';
+}
+function traceRowHtml(x) {
+  var r = x.r, a = r.a, w = a.watch || {}, tr = w.trace, perf = a.performance;
+  var name = getNameT(LIST_OF[x.t], r.fields);
+  var n1 = '<div class="node"><div class="k">On your list</div><div class="v">'+(perf ? fmtNum(perf.count)+' contacts' : 'Contacts from them')+'</div><div class="s">'
+    + (perf ? 'Source '+escH((perf.labels||[]).slice(0,2).join(', '))+' on '+escH((perf.lists||[]).join(', '))+'.'+(perf.neverEngagedPct!=null?' '+perf.neverEngagedPct+'% never opened or clicked.':'') : 'Tag them by source in List health to see how they do.') + '</div></div>';
+  var input = '<div class="tr-in" style="margin-top:8px"><input id="tr-'+escH(r.id)+'" placeholder="Paste the sign-up page URL" value="'+escH(tr ? tr.url : (w.signupUrl||''))+'"><button class="btn btn-primary btn-xs" onclick="runTrace(\''+x.t+'\',\''+escJ(r.id)+'\')">'+(tr?'Read again':'Read it')+'</button></div>';
+  if (!tr) {
+    return '<div class="tr-row"><div class="tr-name">'+escH(name)+'</div><div class="chain">'+n1+'<div class="arr">→</div>'
+      + '<div class="node"><div class="k">Signed up here</div><div class="s">Where did these contacts sign up? A competition, a sign-up form, a comparison page.</div>'+input+'</div>'
+      + '<div class="arr">→</div><div class="node"><div class="k">Does it cover you?</div><div class="v" style="color:var(--mu)">Not checked</div><div class="s">We read the form and tell you.</div></div></div></div>';
+  }
+  var tone = tr.result==='pass' ? 'g' : tr.result==='warn' ? 'y' : 'r';
+  var verdict = tr.result==='pass' ? '✓ Yes' : tr.result==='warn' ? 'Partly' : '✕ No';
+  return '<div class="tr-row"><div class="tr-name">'+escH(name)+' <span style="font-size:11px;color:var(--mu);font-weight:500">read '+escH(fmtDate(tr.checkedAt))+'</span></div><div class="chain">'+n1+'<div class="arr">→</div>'
+    + '<div class="node"><div class="k">Signed up here</div><div class="s" style="font-weight:600;color:var(--t)">'+escH(tr.title || hostOfUrl(tr.url))+'</div>'
+    + (tr.wording ? '<div class="s" style="font-style:italic">“'+escH(tr.wording.slice(0,220))+'”</div>' : '') + input + '</div>'
+    + '<div class="arr">→</div><div class="node '+tone+'"><div class="k">Does it cover you?</div><div class="v">'+verdict+'</div><div class="s">'+escH((tr.reasons||[]).slice(0,2).join(' '))+'</div>'
+    + (tr.result!=='pass' ? '<button class="btn btn-primary btn-xs" style="margin-top:8px" onclick="askFix(\''+x.t+'\',\''+escJ(r.id)+'\')">Ask them to fix it</button>' : '') + '</div></div></div>';
+}
+function hostOfUrl(u) { try { return new URL(u).hostname.replace(/^www\./,''); } catch(e) { return u||''; } }
+function runTrace(t, recordId) {
+  var inp = document.getElementById('tr-'+recordId);
+  var url = inp ? inp.value.trim() : '';
+  if (!url) { showToast('Paste the sign-up page first','er'); return; }
+  var body = { userId:userId, type:t, recordId:recordId, url:url };
+  if (!S.tradingName) { var tn = prompt('Your trading name, as people would see it on a sign-up form:'); if (!tn) return; body.tradingName = tn; S.tradingName = tn; }
+  showLoading('Reading their sign-up page…');
+  swFetch(APP_URL+'/api/third-parties?action=trace', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ hideLoading(); if (d.error) { showToast(d.error,'er'); return; } loadAll({ quiet:true, discover:false }); })
+    .catch(function(e){ hideLoading(); showToast('Could not read it: '+e.message,'er'); });
+}
+
+// ── Self-check asks ───────────────────────────────────────────
+function renderSelf() {
+  var el = document.getElementById('selfAsks');
+  var rows = [];
+  allRecords().forEach(function(x){ ((x.r.a && x.r.a.watch && x.r.a.watch.asks) || []).slice(0,1).forEach(function(k){ rows.push({ name:getNameT(x.t, x.r.fields), k:k }); }); });
+  if (!rows.length) { el.innerHTML = '<div style="color:#cfccc6">No requests sent yet. When you send one, you see here when they open it and when it is fixed.</div>'; return; }
+  var st = { sent:['Sent','unknown'], opened:['Opened','warn'], fixed:['Fixed','ok'] };
+  el.innerHTML = rows.slice(0,6).map(function(x){ var s0 = st[x.k.status]||st.sent; return '<div class="evl"><span>'+escH(x.name)+' · '+x.k.items+' to fix · '+escH(fmtDate(x.k.at))+'</span><span class="'+s0[1]+'">'+s0[0]+'</span></div>'; }).join('');
+}
+var lastAsk = null;
+function askFix(t, recordId) {
+  showLoading('Writing the request…');
+  swFetch(APP_URL+'/api/third-parties?action=ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId:userId, type:t, recordId:recordId }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      hideLoading();
+      if (d.error) { showToast(d.error,'er'); return; }
+      lastAsk = d;
+      document.getElementById('askBody').value = 'Subject: '+d.subject+'\n\n'+d.body;
+      document.getElementById('askMail').href = 'mailto:?subject='+encodeURIComponent(d.subject)+'&body='+encodeURIComponent(d.body);
+      document.getElementById('askModal').classList.add('open');
+      loadAll({ quiet:true, discover:false });
+    }).catch(function(e){ hideLoading(); showToast('Could not write it: '+e.message,'er'); });
+}
+function copyAsk() {
+  var t = document.getElementById('askBody');
+  t.select();
+  try { navigator.clipboard.writeText(t.value); } catch(e) { document.execCommand('copy'); }
+  showToast('Copied','ok');
+}
+
+// ── Evidence drawer ───────────────────────────────────────────
+function renderDrawer() {
+  var e = S.evidence || {}, log = e.log || {};
+  var tone = { ok:'ok', warn:'warn', bad:'bad', unknown:'unknown' };
+  var contracts = (e.contracts||[]).slice().sort(function(a,b){ var o={bad:0,unknown:1,warn:2,ok:3}; return o[a.status]-o[b.status]; });
+  var pols = (e.policies||[]);
+  var short = function(s){ return String(s||'').replace(/ \(read automatically\)/,'').replace(/^(\d+ gaps?):.*/,'$1'); };
+  document.getElementById('drawer').innerHTML = '<div class="drawer-h"><div class="ic2"><i class="ph ph-archive-box icon-20"></i></div><div><b>Evidence drawer</b><p>Every contract, privacy policy and check, dated. Proof you did your homework.</p></div>'
+    + '<button class="btn btn-ghost btn-sm" onclick="downloadEvidence()"><i class="ph ph-download-simple icon-16"></i>Download evidence pack</button></div>'
+    + '<div class="ev"><div class="evc"><div class="k">Contracts</div>'
+    + (contracts.length ? contracts.slice(0,6).map(function(c){ return '<div class="evl"><span>'+escH(c.name)+'</span><span class="'+tone[c.status]+'">'+escH(c.status==='ok'?'In place':c.status==='bad'?'Not on file':c.status==='warn'?'Gaps':'To confirm')+'</span></div>'; }).join('') : '<div class="evl"><span>Nothing listed yet</span><span></span></div>')
+    + (contracts.length>6?'<div class="evl"><span>and '+(contracts.length-6)+' more</span><span></span></div>':'')
+    + '</div><div class="evc"><div class="k">Privacy policies</div>'
+    + '<div class="evl"><span>Read automatically</span><span class="ok">'+(e.policiesRead||0)+'</span></div>'
+    + '<div class="evl"><span>With gaps</span><span class="warn">'+pols.filter(function(p){ return p.status==='warn'; }).length+'</span></div>'
+    + '<div class="evl"><span>Not read yet</span><span class="unknown">'+pols.filter(function(p){ return p.status==='unknown'; }).length+'</span></div>'
+    + '</div><div class="evc"><div class="k">Check log</div>'
+    + '<div class="evl"><span>Checks and changes logged</span><span>'+(log.checks||0)+'</span></div>'
+    + '<div class="evl"><span>Partners asked to fix</span><span>'+(log.asked||0)+'</span></div>'
+    + '<div class="evl"><span>Fixes confirmed</span><span class="ok">'+(log.fixed||0)+'</span></div>'
+    + '</div></div>';
+}
+function downloadEvidence() {
+  var rows = allRecords();
+  var today = new Date().toISOString().split('T')[0];
+  var esc = escH;
+  var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Third-party evidence pack '+today+'</title><style>body{font-family:-apple-system,Segoe UI,sans-serif;max-width:860px;margin:30px auto;padding:0 20px;color:#0c0b09;font-size:13px;line-height:1.5}h1{font-size:22px}h2{font-size:16px;margin:26px 0 6px;border-top:2px solid #EA7317;padding-top:12px}table{width:100%;border-collapse:collapse;margin:6px 0}td{border-bottom:1px solid #e8e6e1;padding:6px 4px;vertical-align:top}td:first-child{width:34%;color:#5c5852}.muted{color:#9c9890;font-size:11px}@media print{h2{page-break-after:avoid}}</style></head><body>'
+    + '<h1>Third-party evidence pack</h1><p>'+esc(S.tradingName||'')+' · prepared '+today+' with Sendwize. Shows the checks made on each third party, what was found and what was done about it.</p>';
+  rows.forEach(function(x){
+    var r = x.r, a = r.a || {}, w = a.watch || {};
+    html += '<h2>'+esc(getNameT(x.t, r.fields))+' <span class="muted">('+esc(x.t==='processors'?'platform':x.t==='partners'?'lead or data partner':'affiliate')+')</span></h2><table>'
+      + '<tr><td>Verdict</td><td><b>'+esc(a.verdictLabel||'')+'</b>. '+esc(a.headline||'')+'</td></tr>'
+      + (w.website ? '<tr><td>Website</td><td>'+esc(w.website)+(w.checkedAt?' (checked '+esc(w.checkedAt.split('T')[0])+')':'')+'</td></tr>' : '')
+      + (a.risks||[]).filter(function(k){ return k.answer; }).map(function(k){ return '<tr><td>'+esc(k.title)+'</td><td>'+esc(k.answer)+(k.detail?'<div class="muted">'+esc(k.detail)+'</div>':'')+'</td></tr>'; }).join('')
+      + ((a.paperwork||{}).items||[]).map(function(i){ return '<tr><td>'+esc(i.label)+'</td><td>'+esc(i.answer)+'</td></tr>'; }).join('')
+      + (w.trace ? '<tr><td>Sign-up page read</td><td>'+esc(w.trace.url)+' ('+esc(w.trace.checkedAt)+')<div class="muted">“'+esc(w.trace.wording||'')+'”</div></td></tr>' : '')
+      + (w.history||[]).map(function(h){ return '<tr><td>'+esc(h.at)+'</td><td>'+esc(h.title)+(h.text?'<div class="muted">'+esc(h.text)+'</div>':'')+'</td></tr>'; }).join('')
+      + '</table>';
+  });
+  html += '<p class="muted">Not legal advice. Public pages only; regulator records from the ICO, ASA and CMA.</p></body></html>';
+  var win = window.open('', '_blank');
+  if (!win) { showToast('Allow pop-ups to open the evidence pack','er'); return; }
+  win.document.write(html); win.document.close();
+  setTimeout(function(){ try { win.print(); } catch(e){} }, 400);
+}
 
 function renderScoreStrip() {
   var tp = S.score, el = document.getElementById('sbTotal');
+  if (!el) return;
   if (!tp || tp.total === null || tp.total === undefined) { el.textContent = '—'; el.className = 'sum-num mu'; return; }
   el.textContent = tp.total;
   el.className = 'sum-num '+(tp.total>=70?'g':tp.total>=40?'y':'r');
@@ -1005,9 +1361,9 @@ function updateTypeCards() {
     if (!n) { pill.className='type-card-status tc-status-empty'; pill.innerHTML='<span class="tc-status-dot"></span>None yet'; return; }
     if (t==='competitors') { pill.className='type-card-status tc-status-clear'; pill.innerHTML='<span class="tc-status-dot"></span>Watching'; return; }
     var c = verdictCounts(records);
-    if (c.stop) { pill.className='type-card-status tc-status-risk'; pill.innerHTML='<span class="tc-status-dot"></span>'+c.stop+' to stop'; }
-    else if (c.fix) { pill.className='type-card-status tc-status-attn'; pill.innerHTML='<span class="tc-status-dot"></span>'+c.fix+' to fix'; }
-    else { pill.className='type-card-status tc-status-clear'; pill.innerHTML='<span class="tc-status-dot"></span>All keep'; }
+    if (c.stop) { pill.className='type-card-status tc-status-risk'; pill.innerHTML='<span class="tc-status-dot"></span>'+c.stop+' cut ties'; }
+    else if (c.fix) { pill.className='type-card-status tc-status-attn'; pill.innerHTML='<span class="tc-status-dot"></span>'+c.fix+' to watch'; }
+    else { pill.className='type-card-status tc-status-clear'; pill.innerHTML='<span class="tc-status-dot"></span>All safe'; }
   });
 }
 
@@ -1075,9 +1431,9 @@ function renderListControls() {
   var c = verdictCounts(records);
   var chips = [
     {k:'all',  label:'All',        n:records.length},
-    {k:'stop', label:'Stop using', n:c.stop},
-    {k:'fix',  label:'Fix this',   n:c.fix},
-    {k:'keep', label:'Keep',       n:c.keep},
+    {k:'stop', label:'Cut ties', n:c.stop},
+    {k:'fix',  label:'Watch',    n:c.fix},
+    {k:'keep', label:'Safe',     n:c.keep},
   ].filter(function(x){ return x.k==='all' || x.n; }).map(function(x){
     return '<button class="chip'+(currentFilter===x.k?' on':'')+'" onclick="setFilter(\''+x.k+'\')">'+x.label+' <span class="chip-count">'+x.n+'</span></button>';
   }).join('');
@@ -1106,6 +1462,10 @@ function refreshList() {
 }
 
 function moneyHtml(a) {
+  var w = a.watch || {};
+  return w.checkedAt ? '<span class="tp-money none">checked '+escH(ago(w.checkedAt))+'</span>' : (w.website ? '' : '<span class="tp-money none">no website yet</span>');
+}
+function moneyHtmlOld(a) {
   if (!S.profile.complete) return '<span class="tp-money none">&pound; after <a href="'+profileLink()+'" onclick="event.stopPropagation()">business details</a></span>';
   var e = a.exposure || {};
   if (e.likely) return '<span class="tp-money">'+money(e.likely)+'</span>';
@@ -1144,11 +1504,11 @@ function getTypeInfo(f) {
 // ── Detail panel ──────────────────────────────────────────────
 function tabsFor(type) {
   if (type==='competitors') return [['Overview','overview'],['Rulings','rulings'],['Promo tactics','promos']];
-  if (type==='processors')  return [['What it risks','overview'],['Your set-up','marketing'],['Contract','paperwork']];
-  if (type==='partners')    return [['What it risks','overview'],['Checks','verification'],['Contract','paperwork']];
+  if (type==='processors')  return [['Checks','overview'],['Your set-up','marketing'],['Contract','paperwork']];
+  if (type==='partners')    return [['Checks','overview'],['Their wording','verification'],['Contract','paperwork']];
   var rec = S.affiliates.find(function(r){ return r.id===selId.affiliates; });
   var mails = rec && affiliateRequirements(rec.fields).senderIdentity;
-  return [['What it risks','overview'],['Live posts','live'],['Checks','verification']].concat(mails ? [['Email copy','creative']] : []).concat([['Contract','paperwork']]);
+  return [['Checks','overview'],['Live posts','live'],['Their wording','verification']].concat(mails ? [['Email copy','creative']] : []).concat([['Contract','paperwork']]);
 }
 
 function showDetail(recordId, tab) {
@@ -1210,6 +1570,15 @@ function doNext(recordId) {
 function goTo(recordId, go, key) {
   if (go==='sweep') { window.location.href = APP_URL+'/site-sweep.html?userId='+encodeURIComponent(userId); return; }
   if (go==='listhealth') { window.location.href = APP_URL+'/list-intelligence.html?userId='+encodeURIComponent(userId); return; }
+  if (go==='ask') { askFix(TYPE_OF[currentType], recordId); return; }
+  if (go==='site') {
+    if (selId[currentType]!==recordId) showDetail(recordId);
+    goToDetailTab('overview');
+    var rec0 = S[currentType].find(function(r){ return r.id===recordId; });
+    var w0 = rec0 && rec0.a && rec0.a.watch;
+    if (w0 && w0.website) checkNow(recordId); else { var si = document.getElementById('siteIn'); if (si) { si.focus(); si.scrollIntoView({ behavior:'smooth', block:'center' }); } }
+    return;
+  }
   if (selId[currentType]!==recordId) showDetail(recordId);
   var tab = { checks: currentType==='processors' ? 'marketing' : 'verification', consent:'verification', paperwork:'paperwork', live:'live', ask:'overview' }[go];
   if (tab && tab!=='overview') { goToDetailTab(tab); return; }
@@ -1265,8 +1634,9 @@ function verdictCardHtml(rec) {
   else if (e.unpriced) moneyBlock = '<div class="verdict-money-num" style="font-size:16px">No published fines yet</div><div class="verdict-money-sub">The ICO has not published fines for this, so it is not in the £ figure. It is still a breach.</div>';
   else moneyBlock = '<div class="verdict-money-num" style="color:var(--g)">£0</div><div class="verdict-money-sub">'+(a.paperwork && a.paperwork.exposure && a.paperwork.exposure.likely ? 'No contract in place yet: see below.' : 'No open data protection risk')+'</div>';
   var showNext = next.go && next.go!=='none';
+  var canAsk = a.verdict!=='keep' && rec.a.type!=='platform';
   return '<div class="verdict-card '+a.tone+'"><div><div class="verdict-word">'+escH(a.verdictLabel)+'</div><div class="verdict-why">'+escH(a.headline)+'</div></div>'
-    + '<div class="verdict-money">'+moneyBlock+'</div>'
+    + '<div class="verdict-money">'+(canAsk ? '<button class="btn btn-ghost btn-sm" onclick="askFix(\''+escJ(a.type)+'\',\''+escJ(rec.id)+'\')"><i class="ph ph-paper-plane-tilt icon-16"></i>Ask them to fix it</button>' : '')+'</div>'
     + '<div class="verdict-next"><span class="verdict-next-label">Best next step</span>'
     + (showNext ? '<button class="btn btn-primary btn-sm" onclick="doNext(\''+escJ(rec.id)+'\')">'+escH(next.label)+' <i class="ph ph-arrow-right icon-16"></i></button>' : '<span style="font-size:13px;font-weight:600">'+escH(next.label||'')+'</span>')
     + '</div></div>';
@@ -1288,6 +1658,78 @@ function commercialRowHtml(rec, c) {
     + '</div></div>';
 }
 
+function siteBarHtml(rec) {
+  var w = rec.a.watch || {}, id = escJ(rec.id);
+  if (rec.a.type==='platform' && !w.website) {
+    return '<div class="site-bar"><i class="ph ph-globe icon-16"></i><span>Add their website to read their privacy policy automatically and check their record.</span><input id="siteIn" placeholder="their-website.com"><button class="btn btn-primary btn-xs" onclick="saveSite(\''+id+'\')">Check them</button></div>';
+  }
+  if (!w.website) return '<div class="site-bar"><i class="ph ph-globe icon-16"></i><span><b>Add their website</b> and we check their record, how they market and their privacy policy, then re-check monthly.</span><input id="siteIn" placeholder="their-website.co.uk"><button class="btn btn-primary btn-xs" onclick="saveSite(\''+id+'\')">Check them</button></div>';
+  var read = (w.pagesRead||[]).length;
+  return '<div class="site-bar"><i class="ph ph-globe icon-16"></i><span><b>'+escH(hostOfUrl(w.website))+'</b> · '+(w.checkedAt ? 'checked '+escH(ago(w.checkedAt)).toLowerCase()+(read?', '+read+' public page'+(read!==1?'s':'')+' read':'') : 'not checked yet')
+    + (w.site && w.site.status==='unreadable' ? ' · <span style="color:var(--y)">'+escH(w.site.reason||'could not read it')+'</span>' : '')
+    + '</span><button class="btn btn-ghost btn-xs" style="margin-left:auto" onclick="editSite(\''+id+'\')">Change</button><button class="btn btn-primary btn-xs" onclick="checkNow(\''+id+'\')"><i class="ph ph-arrows-clockwise"></i>Check now</button></div>';
+}
+var GROUPS = {
+  record: { t:'Their record' },
+  market: { t:'How they market' },
+  you:    { t:'How they market you' },
+  data:   { t:'What they do with your data' },
+};
+function groupDot(rows) {
+  var live = rows.filter(function(r){ return !r.info || r.status==='bad' || r.status==='warn'; });
+  if (rows.some(function(r){ return r.status==='bad'; })) return 'bad';
+  if (rows.some(function(r){ return r.status==='warn'; })) return 'warn';
+  if (rows.length && rows.every(function(r){ return r.status==='ok' || r.info && r.status!=='unknown'; })) return 'ok';
+  return live.length || rows.length ? '' : '';
+}
+function checks4Html(rec) {
+  var a = rec.a, risks = a.risks || [];
+  var order = a.type==='platform' ? ['data','record'] : ['record','market','you'];
+  var cards = order.map(function(g){
+    var rows = risks.filter(function(r){ return r.group===g; });
+    if (!rows.length) return '';
+    var extra = '';
+    if (g==='you' && a.watch && a.watch.trace) {
+      var tr = a.watch.trace;
+      extra = '<div class="ck-src">Sign-up page read '+escH(fmtDate(tr.checkedAt))+': '+escH(hostOfUrl(tr.url))+'</div>'+(tr.wording?'<div class="q">“'+escH(tr.wording.slice(0,200))+'”</div>':'');
+    }
+    return '<div class="ck"><div class="ck-h"><b>'+GROUPS[g].t+'</b><span class="dot '+groupDot(rows)+'"></span></div>'+rows.map(function(r){ return riskRowHtml(rec, r); }).join('')+extra+'</div>';
+  });
+  var pw = a.paperwork || {}, items = pw.items || [];
+  var pDot = items.some(function(i){ return i.status==='bad'; }) ? 'bad' : items.some(function(i){ return i.status==='warn'; }) ? 'warn' : items.every(function(i){ return i.status==='ok'; }) ? 'ok' : '';
+  cards.push('<div class="ck"><div class="ck-h"><b>Contract &amp; privacy policy</b><span class="dot '+pDot+'"></span></div>'
+    + items.map(function(i){ var cls = i.status==='unknown'?'unknown':i.status; return '<div class="risk-row"><span class="risk-ico '+cls+'"><i class="ph ph-'+(STATUS_ICON[cls]||'circle')+' icon-18"></i></span><div class="risk-body"><div class="risk-top"><span class="risk-title">'+escH(i.label)+'</span><span class="risk-answer">'+escH(i.answer||'')+'</span></div>'+(i.url?'<div class="risk-detail"><a href="'+escH(i.url)+'" target="_blank" rel="noopener">Their policy</a></div>':'')+'</div></div>'; }).join('')
+    + '<div class="ck-src"><a href="#" onclick="event.preventDefault();goToDetailTab(\'paperwork\')">Open the contract and clause check</a></div></div>');
+  return '<div class="checks4">'+cards.join('')+'</div>';
+}
+function saveSite(recordId) {
+  var v = (document.getElementById('siteIn')||{}).value || '';
+  if (!v.trim()) { showToast('Add their website first','er'); return; }
+  showLoading('Checking their record and reading their public pages…');
+  swFetch(APP_URL+'/api/third-parties?action=set-site', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId:userId, type:TYPE_OF[currentType], recordId:recordId, website:v.trim() }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ hideLoading(); if (d.error) { showToast(d.message||d.error,'er'); if (d.error==='setup') { S.setup={watchField:false}; renderSetup(); } return; } showToast('Checked','ok'); loadAll({ quiet:true, discover:false }); })
+    .catch(function(e){ hideLoading(); showToast('Could not check: '+e.message,'er'); });
+}
+function editSite(recordId) {
+  var rec = S[currentType].find(function(r){ return r.id===recordId; });
+  var w = (rec && rec.a && rec.a.watch) || {};
+  var v = prompt('Their website', w.website || '');
+  if (v===null) return;
+  showLoading('Saving…');
+  swFetch(APP_URL+'/api/third-parties?action=set-site', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId:userId, type:TYPE_OF[currentType], recordId:recordId, website:v.trim() }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ hideLoading(); if (d.error) { showToast(d.message||d.error,'er'); return; } loadAll({ quiet:true, discover:false }); })
+    .catch(function(e){ hideLoading(); showToast(e.message,'er'); });
+}
+function checkNow(recordId) {
+  showLoading('Checking their record and reading their public pages…');
+  swFetch(APP_URL+'/api/third-parties?action=check-now', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId:userId, type:TYPE_OF[currentType], recordId:recordId }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ hideLoading(); if (d.error) { showToast(d.message||d.error,'er'); return; } showToast((d.changes||[]).length ? (d.changes.length+' change'+(d.changes.length!==1?'s':'')+' since last time') : 'Checked. Nothing new.','ok'); loadAll({ quiet:true, discover:false }); })
+    .catch(function(e){ hideLoading(); showToast('Could not check: '+e.message,'er'); });
+}
+
 function renderDetailOverview(rec) {
   var body = document.getElementById('dpBody');
   if (!body) return;
@@ -1307,6 +1749,7 @@ function renderDetailOverview(rec) {
   }
   var a = rec.a;
   if (!a) { body.innerHTML = ''; return; }
+  if (a.watch) { body.innerHTML = verdictCardHtml(rec) + siteBarHtml(rec) + checks4Html(rec) + (a.found ? '<div style="font-size:11.5px;color:var(--mu);margin-top:14px;display:flex;gap:6px"><i class="ph ph-sparkle"></i><span>'+escH(a.found)+'</span></div>' : ''); return; }
   var risks = a.risks||[];
   var foundNote = a.found ? '<div style="font-size:11.5px;color:var(--mu);margin-top:14px;display:flex;gap:6px"><i class="ph ph-sparkle"></i><span>'+escH(a.found)+'</span></div>' : '';
   var rel = a.reliability;
@@ -1374,7 +1817,7 @@ function renderLive(rec) {
         }).join('');
   }
   html += '<div class="pw-section" style="margin-top:18px"><h3>Page would not open?</h3>'
-    + '<div class="pw-sub">Instagram and TikTok often hide posts from automatic checks. Paste the caption and we check that instead.</div>'
+    + '<div class="pw-sub">Instagram and Facebook checks are coming soon, and TikTok often hides posts from automatic checks. Paste the caption and we check that instead.</div>'
     + '<div class="fg"><label>Which post</label><input type="url" id="live-paste-url" placeholder="Link to the post (optional)"></div>'
     + '<div class="fg"><label>Caption or post text</label><textarea id="live-paste-text" rows="3"></textarea></div>'
     + '<button class="btn btn-ghost btn-sm" onclick="checkCaption(\''+escJ(rec.id)+'\')">Check this text</button></div>';

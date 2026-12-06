@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Your free partner check | Sendwize</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--o:#EA7317;--od:#c85f0f;--ol:#fff4ec;--om:#fed7aa;--bg:#F4F3F0;--b:#E8E6E1;--bm:#D8D5CE;--t:#0C0B09;--tm:#5C5852;--mu:#9C9890;--g:#16a34a;--gb:#f0fdf4;--gc:#bbf7d0;--r:#dc2626}
+body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:var(--t);-webkit-font-smoothing:antialiased;min-height:100vh}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;background:#fff;border-bottom:1px solid var(--b)}
+.top img{height:26px;display:block}.top span{font-size:12px;color:var(--mu)}
+.wrap{max-width:620px;margin:0 auto;padding:32px 18px 60px}
+.card{background:#fff;border:1px solid var(--b);border-radius:14px;padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.eyebrow{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--o);margin-bottom:8px}
+h1{font-size:25px;letter-spacing:-.5px;line-height:1.15;margin-bottom:8px}
+.sub{font-size:14px;color:var(--tm);line-height:1.6}
+.items{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.it{border:1px solid var(--b);border-radius:10px;padding:13px 14px;display:flex;gap:12px}
+.it .c{width:22px;height:22px;border-radius:50%;border:2px solid var(--bm);flex-shrink:0;margin-top:1px}
+.it b{font-size:14px;display:block;margin-bottom:3px}
+.it p{font-size:12.5px;color:var(--tm);line-height:1.5}
+.it a{font-size:12px;color:var(--od);word-break:break-all}
+.done{margin-top:16px;border-top:1px solid var(--b);padding-top:14px}
+.done h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--g);margin-bottom:8px}
+.done div{font-size:13px;color:var(--tm);padding:4px 0;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 18px;background:var(--o);color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;margin-top:18px}
+.btn:disabled{opacity:.6;cursor:wait}
+.note{font-size:12px;color:var(--mu);margin-top:10px;text-align:center;line-height:1.5}
+.all{background:var(--gb);border:1px solid var(--gc);border-radius:10px;padding:16px;margin-top:18px;font-size:14px;color:#166534;line-height:1.5}
+.cta{margin-top:22px;text-align:center;font-size:13px;color:var(--tm);line-height:1.6}
+.cta a{color:var(--od);font-weight:600}
+.err{color:var(--r)}
+</style>
+</head>
+<body>
+<div class="top"><img src="https://sendwize-backend.vercel.app/logo.png" alt="Sendwize"><span>Free partner check</span></div>
+<div class="wrap"><div class="card" id="card"><div class="sub">Loading your check&hellip;</div></div>
+<div class="cta">Sendwize checks marketing against UK rules (ICO, ASA and CMA) before it goes out.<br><a href="https://new-mvp-v2.webflow.io/" target="_blank" rel="noopener">Want this for your own partners? Try Sendwize free</a></div></div>
+<script>
+var API = 'https://sendwize-backend.vercel.app/api/third-parties';
+var token = new URLSearchParams(location.search).get('t') || '';
+function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+function render(d, note) {
+  var c = document.getElementById('card');
+  if (d.error) { c.innerHTML = '<div class="eyebrow">Partner check</div><h1>This link isn\'t working</h1><p class="sub err">'+esc(d.error)+'</p>'; return; }
+  var n = d.items.length;
+  var html = '<div class="eyebrow">For '+esc(d.partner)+'</div>'
+    + '<h1>'+(n ? esc(d.brand)+' asked you to check '+n+' thing'+(n!==1?'s':'') : 'All clear. Thank you!')+'</h1>'
+    + '<p class="sub">'+(n ? 'Brands are responsible for marketing done on their behalf, so '+esc(d.brand)+' checks everyone they work with. Fixing these keeps you working together and keeps you clear of the ICO, ASA and CMA too.' : 'Nothing is outstanding from '+esc(d.brand)+'\'s check. They can see it\'s fixed.')+'</p>';
+  if (n) html += '<div class="items">'+d.items.map(function(i){ return '<div class="it"><span class="c"></span><div><b>'+esc(i.title)+'</b><p>'+esc(i.detail||'')+'</p>'+(i.page?'<a href="'+(/^https?:/.test(i.page)?esc(i.page):'#')+'" target="_blank" rel="noopener">'+esc(i.page)+'</a>':'')+'</div></div>'; }).join('')+'</div>';
+  else html += '<div class="all">Everything '+esc(d.brand)+' asked about is fixed.</div>';
+  if (d.fixed && d.fixed.length) html += '<div class="done"><h3>Fixed since they asked</h3>'+d.fixed.map(function(f){ return '<div>✓ <span>'+esc(f.title)+'</span></div>'; }).join('')+'</div>';
+  if (n) html += '<button class="btn" id="again" onclick="again()">I\'ve fixed these, check again</button>'
+    + '<div class="note">'+(note ? esc(note)+' ' : '')+(d.checkedAt ? 'Last checked '+esc(new Date(d.checkedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'. ' : '')+'We read your public pages only.</div>';
+  c.innerHTML = html;
+}
+function load() {
+  fetch(API+'?action=partner-view&t='+encodeURIComponent(token)).then(function(r){ return r.json(); }).then(function(d){ render(d); })
+    .catch(function(){ render({ error:'Could not load the check. Try again in a minute.' }); });
+}
+function again() {
+  var b = document.getElementById('again'); if (b) { b.disabled = true; b.textContent = 'Checking your pages…'; }
+  fetch(API+'?action=partner-recheck&t='+encodeURIComponent(token), { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' })
+    .then(function(r){ return r.json(); }).then(function(d){ render(d, d.wait ? 'We checked a few minutes ago, so try again in 10 minutes.' : ''); })
+    .catch(function(){ render({ error:'Could not check again. Try in a minute.' }); });
+}
+if (!token) render({ error:'This link is missing its code. Use the full link from the email.' }); else load();
+</script>
+</body>
+</html>

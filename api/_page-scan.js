@@ -129,7 +129,7 @@ export async function fetchPage(rawUrl, opts = {}) {
     try {
       r = await fetch(safe.url, {
         headers: {
-          'User-Agent': USER_AGENT,
+          'User-Agent': opts.userAgent || USER_AGENT,
           'Accept': 'text/html,application/xhtml+xml',
           'Accept-Language': 'en-GB,en;q=0.9',
         },

@@ -26,6 +26,7 @@
 // ─────────────────────────────────────────────────────────────
 import { getExposureConstants, getICORange, areaOf, normaliseBand, normaliseSector } from './_exposure.js';
 import { transferPosition, TRACKER_VENDORS } from './_processor-rules.js';
+import { readWatch, recordFrom, mergeRecord, isMetaName } from './_partner-watch.js';
 
 export const FOUND_PREFIX  = 'Found by Sendwize';
 export const HIDDEN_PREFIX = 'Hidden by member';
@@ -233,15 +234,21 @@ export function exposureFor(risks, profile = {}) {
 }
 
 // ── Verdict ───────────────────────────────────────────────────
+// v2 (Dec 2026): the page is a watchdog over who the member works with.
+// "Watch" means something about them needs a look. Things we simply
+// have not checked yet, and paperwork still to file, no longer turn a
+// third party amber on their own: they sit in the checks and the
+// evidence drawer. The one unknown that does count is whether a
+// partner's consent covers contacts they send you.
 const VERDICT = {
-  keep: { label: 'Keep',        tone: 'g' },
-  fix:  { label: 'Fix this',    tone: 'y' },
-  stop: { label: 'Stop using',  tone: 'r' },
+  keep: { label: 'Safe',      tone: 'g' },
+  fix:  { label: 'Watch',     tone: 'y' },
+  stop: { label: 'Cut ties',  tone: 'r' },
 };
-function verdictFrom(risks, paperwork) {
+function verdictFrom(risks, paperwork, extra = {}) {
   if (risks.some(r => r.stop)) return 'stop';
-  if (risks.some(r => !r.info && (r.status === 'bad' || r.status === 'unknown' || r.status === 'warn'))) return 'fix';
-  if (!paperwork.ok) return 'fix';
+  if (risks.some(r => !r.info && (r.status === 'bad' || r.status === 'warn'))) return 'fix';
+  if (extra.bringsContacts && risks.some(r => r.key === 'consent' && r.status === 'unknown')) return 'fix';
   return 'keep';
 }
 const RANK = { bad: 0, unknown: 1, warn: 2, ok: 3 };
@@ -333,9 +340,11 @@ function commercialItems(type, f, risks, paperwork, extra) {
 
   // Their own track record
   const rec = risks.find(r => r.key === 'record');
-  items.push(rec
-    ? { key: 'record', q: 'Have regulators acted against them?', status: 'warn', answer: rec.answer, detail: rec.detail }
-    : { key: 'record', q: 'Have regulators acted against them?', status: 'ok', answer: 'Nothing found', detail: 'We check ICO, ASA and CMA enforcement records.' });
+  items.push(rec && rec.items?.length
+    ? { key: 'record', q: 'Have regulators acted against them?', status: rec.status === 'bad' ? 'bad' : 'warn', answer: rec.answer, detail: rec.detail }
+    : rec && rec.status === 'unknown'
+      ? { key: 'record', q: 'Have regulators acted against them?', status: 'unknown', answer: 'Not checked yet', detail: rec.detail }
+      : { key: 'record', q: 'Have regulators acted against them?', status: 'ok', answer: 'Nothing found', detail: 'We check ICO, ASA and CMA enforcement records.' });
   return items;
 }
 
@@ -378,8 +387,17 @@ function reliabilityFrom(type, f, risks, paperwork, extra) {
     commercial: { status: C.bad ? 'bad' : C.warn ? 'warn' : C.unknown ? 'unknown' : 'ok', answer: comAnswer, items: commercial } };
 }
 
+// Which of the four checks on the page each risk belongs to
+const GROUP_OF = { record: 'record', market: 'market', data: 'data', ownUse: 'data', transfer: 'data', refused: 'data' };
+function groupOf(type, r) {
+  if (GROUP_OF[r.key]) return GROUP_OF[r.key];
+  if (type === 'platform') return 'data';
+  return 'you';
+}
+
 function finish(type, f, risks, paperwork, profile, extra = {}) {
-  const verdict = verdictFrom(risks, paperwork);
+  const verdict = verdictFrom(risks, paperwork, extra);
+  risks.forEach(r => { r.group = groupOf(type, r); });
   // The headline £ is the risks only. Missing paperwork has its own
   // figure in the Paperwork section, so a missing agreement never
   // outweighs what the third party is actually doing with the data.
@@ -390,12 +408,87 @@ function finish(type, f, risks, paperwork, profile, extra = {}) {
   return {
     type, verdict, verdictLabel: VERDICT[verdict].label, tone: VERDICT[verdict].tone,
     rank: lead ? RANK[lead.status] : 4,
-    headline: lead ? lead.headline || lead.title + ': ' + lead.answer : (paperwork.ok ? 'No open risks found.' : 'Works well. No contract in place yet.'),
+    headline: verdict === 'keep'
+      ? (lead && lead.status === 'unknown' ? 'Nothing worrying so far. ' + (lead.headline || lead.title + ': ' + lead.answer) + '.' : paperwork.ok ? 'Nothing worrying found. We keep watching.' : 'Nothing worrying found. Contract still to file.')
+      : lead ? lead.headline || lead.title + ': ' + lead.answer : 'Review the details',
     risks, paperwork, exposure, nextAction: nextActionFrom(risks, paperwork, verdict),
     found: isFound(f) ? String(f.Notes).split('\n')[0].replace(/^Found by Sendwize:?\s*/i, '') : null,
     reliability: reliabilityFrom(type, f, risks, paperwork, extra),
+    watch: watchSummary(f),
     ...extra,
   };
+}
+
+// What the page needs from WatchJson (pages are never sent back)
+function watchSummary(f) {
+  const w = readWatch(f);
+  const o = w.outside || null;
+  return {
+    website: w.website || null, signupUrl: w.signupUrl || null,
+    checkedAt: o?.checkedAt || null, site: o?.site || null, pagesRead: o?.pagesRead || [],
+    marketing: o?.marketing || null, privacy: o?.privacy || null, consent: o?.consent || null,
+    trace: w.trace || null, asks: (w.asks || []).slice(0, 3), history: (w.history || []).slice(0, 8),
+  };
+}
+
+// ── Outside checks: their record and how they market ─────────
+// Regulator action found when the third party was added (data.js) and
+// by the outside check (WatchJson) are merged into one list.
+function recordRisk(type, f, name) {
+  const w = readWatch(f);
+  const enf = safeJSON(f.EnforcementRelevanceJson, null);
+  const legacy = (enf?.relevant || []).map(v => ({ regulator: v.Regulator || '', date: v.DateOfAction || null, summary: String(v.Violation || '').slice(0, 240), fine: v.FineAmount || null, url: v.source && /^https?:/.test(v.source) ? v.source : null }));
+  const rec = recordFrom(mergeRecord(w.outside?.record?.items || [], legacy));
+  const checked = !!(w.outside?.checkedAt || enf);
+  const latest = rec.items[0];
+  // Big platforms are judged on what they do with your data, not on
+  // their own regulator history, so their record can only ever amber.
+  const cut = type !== 'platform' && rec.status === 'bad';
+  return {
+    key: 'record', title: 'Their record with regulators',
+    status: !checked ? 'unknown' : type === 'platform' && rec.status === 'bad' ? 'warn' : rec.status,
+    info: !checked || rec.status === 'ok',
+    stop: cut,
+    answer: !checked ? 'Not checked yet' : rec.answer,
+    headline: cut ? `${latest.regulator} action against ${name}${latest.date ? ' (' + latest.date.slice(0, 7) + ')' : ''}` : rec.status === 'warn' ? `${latest.regulator} action against them${latest.date ? ' in ' + latest.date.slice(0, 4) : ''}` : null,
+    detail: rec.items.length
+      ? rec.items.slice(0, 3).map(i => `${i.regulator}${i.date ? ' ' + i.date.slice(0, 7) : ''}: ${i.summary}${i.fine ? ' (£' + Number(i.fine).toLocaleString('en-GB') + ')' : ''}`).join(' ') +
+        (cut ? ` A recent ICO or CMA action over marketing means anything they do for you will be looked at closely. If they send or collect for you, the ICO can treat you as the instigator.` : '')
+      : checked ? 'We searched ICO, ASA and CMA records for this company.' : 'Add their website and we check ICO, ASA and CMA records for them.',
+    items: rec.items,
+    action: cut ? { label: `Plan to stop working with ${name}`, go: 'none' } : !checked ? { label: 'Check them now', go: 'site' } : null,
+  };
+}
+
+function marketRisk(type, f, name) {
+  const w = readWatch(f);
+  const o = w.outside;
+  if (isMetaName(name)) return null;
+  if (!w.website) return { key: 'market', title: 'How they market', status: 'unknown', info: true, answer: 'Add their website',
+    detail: `We read a few public pages of ${name}'s website the way a regulator would: sign-up forms, pop-ups, cookie banner, claims and urgency.`, action: { label: 'Add their website', go: 'site' } };
+  if (!o?.checkedAt || o.site?.status !== 'read') return { key: 'market', title: 'How they market', status: 'unknown', info: true,
+    answer: o?.site?.status === 'unreadable' ? 'Could not read their website' : o?.site?.status === 'skipped' ? 'Not checked' : 'Not checked yet',
+    detail: o?.site?.reason || 'We check their public pages and re-check every month.', action: { label: 'Check them now', go: 'site' } };
+  const m = o.marketing || { findings: [], status: 'ok' };
+  const n = m.findings.length;
+  const own = o.consent?.found && o.consent.result === 'fail' && !o.consent.fromSignupUrl
+    ? ` Their own sign-up form does not name you${o.consent.preTicked?.length ? ' and starts ticked' : ''}: if your contacts came from it, they are not covered.` : '';
+  return {
+    key: 'market', title: 'How they market',
+    status: n ? 'warn' : 'ok', info: !n,
+    answer: m.answer || (n ? `${n} issues` : 'Nothing risky found'),
+    headline: n ? `Their own marketing: ${m.findings[0].title.charAt(0).toLowerCase() + m.findings[0].title.slice(1)}` : null,
+    detail: (n ? m.findings.slice(0, 3).map(x => x.title + (x.page ? ` (${x.page})` : '')).join('. ') + '. Brands get judged by the company they keep: regulators look at who you work with.' : `We read ${o.pagesRead.length} public page${o.pagesRead.length !== 1 ? 's' : ''} on their site.`) + own,
+    findings: m.findings,
+    action: n ? { label: `Ask ${name} to fix it`, go: 'ask' } : null,
+  };
+}
+
+// Their privacy policy: read automatically when we have their website
+function privacyItem(f, pv) {
+  const p = readWatch(f).outside?.privacy;
+  if (p?.found) return { key: 'privacy', label: 'Their privacy policy', status: p.status, answer: p.answer + ' (read automatically)', url: p.url };
+  return { key: 'privacy', label: 'Their privacy policy', status: pv.reviewed ? (pv.gaps ? 'warn' : 'ok') : 'unknown', answer: pv.reviewed ? (pv.gaps ? `${pv.gaps} gap${pv.gaps !== 1 ? 's' : ''}` : 'Reviewed') : 'Not read yet' };
 }
 
 // ── Platforms ─────────────────────────────────────────────────
@@ -468,19 +561,10 @@ export function assessPlatform(f, ctx = {}) {
       action: { label: 'Plan a move to another platform', go: 'paperwork' } });
   }
 
-  const enf = enforcementOf(f);
-  if (enf) risks.push(enf);
+  risks.push(recordRisk('platform', f, name));
 
   const paperwork = platformPaperwork(f);
   return finish('platform', f, risks, paperwork, ctx.profile, { category });
-}
-
-function enforcementOf(f) {
-  const enf = safeJSON(f.EnforcementRelevanceJson, null);
-  const n = (enf?.relevant || []).length;
-  if (!n && !f.BrandSafetyFlag) return null;
-  return { key: 'record', title: 'Their own track record', status: 'warn', answer: n ? `${n} regulator action${n !== 1 ? 's' : ''} found` : 'Flagged',
-    detail: f.BrandSafetyReason || 'Found in the enforcement sources we check. Make sure it is the same company before acting.' };
 }
 
 function privacyDone(f) {
@@ -499,8 +583,7 @@ function platformPaperwork(f) {
   const items = [
     { key: 'agreement', label: 'Data processing agreement', status: ok ? (fails ? 'warn' : 'ok') : 'bad',
       answer: ok ? (scanned ? (fails ? `In place, ${fails} clause${fails !== 1 ? 's' : ''} missing` : 'In place and checked') : 'In place') : (status === 'Requested' ? 'Requested, not signed yet' : 'Not on file') },
-    { key: 'privacy', label: 'Their privacy policy', status: pv.reviewed ? (pv.gaps ? 'warn' : 'ok') : 'unknown',
-      answer: pv.reviewed ? (pv.gaps ? `${pv.gaps} gap${pv.gaps !== 1 ? 's' : ''}` : 'Reviewed') : 'Not reviewed' },
+    privacyItem(f, pv),
   ];
   return {
     ok: ok && !fails, items,
@@ -556,8 +639,9 @@ export function assessPartner(f, ctx = {}) {
       detail: 'Fake urgency, drip pricing and false "was" prices are banned outright under the DMCCA 2024. The CMA can fine directly.',
       fixType: 'partner_pricing_claims' });
   }
-  const enf = enforcementOf(f);
-  if (enf) risks.push(enf);
+  risks.push(recordRisk('partner', f, name));
+  const mk = marketRisk('partner', f, name);
+  if (mk) risks.push(mk);
 
   const paperwork = partnerPaperwork(f, rel);
   return finish('partner', f, risks, paperwork, ctx.profile, { performance: perf, bringsContacts });
@@ -576,7 +660,7 @@ function partnerPaperwork(f, rel) {
   }
   const items = [
     { key: 'agreement', label: 'Data agreement', status: agreement.status, answer: agreement.answer },
-    { key: 'privacy', label: 'Their privacy policy', status: pv.reviewed ? (pv.gaps ? 'warn' : 'ok') : 'unknown', answer: pv.reviewed ? (pv.gaps ? `${pv.gaps} gap${pv.gaps !== 1 ? 's' : ''}` : 'Reviewed') : 'Not reviewed' },
+    privacyItem(f, pv),
   ];
   const ok = agreement.status === 'ok';
   return { ok, items,
@@ -676,8 +760,9 @@ export function assessAffiliate(f, ctx = {}) {
   }
   const pr = performanceRisk(perf, name);
   if (pr) risks.push(pr);
-  const enf = enforcementOf(f);
-  if (enf) risks.push(enf);
+  risks.push(recordRisk('affiliate', f, name));
+  const mk = marketRisk('affiliate', f, name);
+  if (mk) risks.push(mk);
 
   const pv = privacyDone(f);
   const agreementOk = !q.agreement || (q.agreement !== 'unknown' && agreed(f.DPAStatus));
@@ -686,7 +771,7 @@ export function assessAffiliate(f, ctx = {}) {
     items: [
       { key: 'agreement', label: q.agreement && q.agreement !== 'unknown' ? q.agreement : 'Agreement', status: !q.agreement ? 'ok' : q.agreement === 'unknown' ? 'unknown' : agreed(f.DPAStatus) ? 'ok' : 'bad',
         answer: !q.agreement ? 'Not needed: they do not handle your data' : q.agreement === 'unknown' ? 'Depends on what they do with data' : agreed(f.DPAStatus) ? 'In place' : 'Not on file' },
-      { key: 'privacy', label: 'Their privacy policy', status: pv.reviewed ? (pv.gaps ? 'warn' : 'ok') : 'unknown', answer: pv.reviewed ? (pv.gaps ? `${pv.gaps} gap${pv.gaps !== 1 ? 's' : ''}` : 'Reviewed') : 'Not reviewed' },
+      privacyItem(f, pv),
     ],
     risks: [],
     action: agreementOk ? null : { label: 'Put a contract in place with them', go: 'paperwork' },

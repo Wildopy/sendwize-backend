@@ -66,6 +66,7 @@ import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.
 import { checkLimit } from './_limits.js';
 import { transferPosition, ICO_REGISTER_NOTE, sweepTrackers, trackerMatchesVendor, applySweepEvidence } from './_processor-rules.js';
 import { isHidden } from './_third-parties.js';
+import { analyseConsentWording } from './_partner-watch.js';
 
 const APP_URL     = 'https://sendwize-backend.vercel.app';
 const RESEND_FROM = 'alerts@sendwize.co.uk';
@@ -991,33 +992,7 @@ function weightedScore(items) {
 const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
 
-// ── Consent wording analysis (v7.5) ───────────────────────────
-const GENERIC_CONSENT_PATTERNS = [
-  /selected (third[- ])?partners/i, /carefully (chosen|selected)/i, /trusted partners/i,
-  /third[- ]part(y|ies)/i, /group companies/i, /other (companies|organisations|organizations|brands)/i,
-];
-
-function analyseConsentWording(wording, tradingName) {
-  if (!wording || !tradingName) return { result: 'unchecked', reasons: ['Consent wording and trading name are both needed.'] };
-  const w = wording.toLowerCase();
-  const base = tradingName.toLowerCase().replace(/\b(ltd|limited|plc|llp|inc)\b\.?/g, '').replace(/\s+/g, ' ').trim();
-  const named = !!base && w.includes(base);
-  const channels = ['email', 'sms', 'text', 'phone', 'call', 'post'].filter(c => new RegExp(`\\b${c}`).test(w));
-  const generic = GENERIC_CONSENT_PATTERNS.filter(rx => rx.test(wording)).map(rx => wording.match(rx)[0]);
-  const reasons = [];
-
-  if (!named) {
-    reasons.push(`"${tradingName}" does not appear in the wording.`);
-    if (generic.length) reasons.push(`It relies on generic wording ("${generic[0]}"), which does not cover your marketing.`);
-    return { result: 'fail', named, channels, generic, reasons };
-  }
-  if (!channels.length) {
-    reasons.push('Your organisation is named, but the wording does not say which channels (e.g. email, SMS) the consent covers.');
-    return { result: 'warn', named, channels, generic, reasons };
-  }
-  if (generic.length) reasons.push(`Generic wording also present ("${generic[0]}"). Fine if your name is listed specifically alongside it.`);
-  return { result: 'pass', named, channels, generic, reasons };
-}
+// ── Consent wording analysis: shared with Third parties (_partner-watch.js) ──
 
 async function handleConsentCheck(req, res) {
   const { userId, recordId, type, wording, tradingName, sourceUrl } = req.body || {};
@@ -1625,6 +1600,7 @@ async function handleSendAlert(req, res) {
     consent_expiry: { subject: `Sendwize: consent expiry approaching`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2 style="margin:0 0 8px">Consent expiry notice</h2><p style="color:#555;margin:0 0 24px;font-size:14px">One or more segments have consent expiring within 30 days.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">View dashboard</a></div></div>` },
     dpa_anniversary: { subject: `Sendwize: agreement anniversary approaching — ${req.body.entityName || 'a vendor'}`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2>Agreement anniversary alert</h2><p style="color:#555;font-size:14px">Your agreement with <strong>${req.body.entityName || 'a third party'}</strong> is due for review in <strong>${req.body.daysUntil || '30'} days</strong>.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">Open relationships register</a><p style="margin:32px 0 0;font-size:11px;color:#999">Not legal advice.</p></div></div>` },
     competitor_ruling: { subject: `Sendwize: new ruling involving ${req.body.competitorName || 'a watched competitor'}`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2>Competitor intelligence alert</h2><p style="color:#555;font-size:14px"><strong>${req.body.competitorName || 'A competitor you watch'}</strong> appears in a new regulatory ruling: ${req.body.rulingSummary || ''}.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">Open sector intelligence</a><p style="margin:32px 0 0;font-size:11px;color:#999">Not legal advice.</p></div></div>` },
+    third_party_ruling: { subject: `Sendwize: regulator action against ${escMail(req.body.partnerName || 'someone you work with')}`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2 style="margin:0 0 8px">Someone you work with is in a new ruling</h2><p style="color:#555;margin:0 0 16px;font-size:14px"><strong>${escMail(req.body.partnerName || 'A third party')}</strong> (${escMail(req.body.regulator || 'a regulator')}): ${escMail(req.body.rulingSummary || '')}</p><p style="color:#555;margin:0 0 24px;font-size:14px">If they send, collect or post for you, their marketing can land on you too. Open Third parties to see what to do.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">Open Third parties</a><p style="margin:32px 0 0;font-size:11px;color:#999">Not legal advice.</p></div></div>` },
     audience_damaged: { subject: `Sendwize: audience alert — ${req.body.segmentName || 'a segment'} needs attention`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2>Audience Read alert</h2><p style="color:#555;font-size:14px">Your <strong>${req.body.segmentName || 'audience'}</strong> segment has moved to <strong>${req.body.sentimentState || 'a negative state'}</strong>.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">View Audience Read</a></div></div>` },
     dossier_compliance_change: { subject: `Sendwize: compliance change affecting ${req.body.campaignTitle || 'a campaign'}`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2 style="margin:0 0 8px">Campaign compliance alert</h2><p style="color:#555;margin:0 0 16px;font-size:14px">A new regulatory ruling affects claim types in <strong>${req.body.campaignTitle || 'Untitled'}</strong>.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">Open campaign dossier</a><p style="margin:32px 0 0;font-size:11px;color:#999">Not legal advice.</p></div></div>` },
     segment_state_change: { subject: `Sendwize: ${req.body.segmentName || 'a segment'} moved to ${req.body.sentimentState || 'a new state'}`, html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto"><div style="background:#EA7317;padding:24px 32px;border-radius:8px 8px 0 0"><p style="color:white;font-size:20px;font-weight:700;margin:0">sendwize</p></div><div style="background:#fff;padding:32px;border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px"><h2 style="margin:0 0 8px">Audience state change</h2><p style="color:#555;margin:0 0 20px;font-size:14px">Your <strong>${req.body.segmentName || 'audience'}</strong> segment has moved to <strong>${req.body.sentimentState || 'a warning state'}</strong>.</p><a href="${DASHBOARD_URL}" style="background:#EA7317;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;display:inline-block">Open Audience Read</a><p style="margin:32px 0 0;font-size:11px;color:#999">Not legal advice.</p></div></div>` },
@@ -1636,6 +1612,8 @@ async function handleSendAlert(req, res) {
   const data = await resendRes.json();
   return res.json({ sent: true, messageId: data.id });
 }
+
+function escMail(v) { return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 // ── BRIEFING handler ─────────────────────────────────────────
 async function handleBriefing(req, res) {
