@@ -1,12 +1,11 @@
 // node scripts/check-pre-send.mjs — checks the pre-send pull (api/_esp.js
 // drafts / draft for Klaviyo, Mailchimp and HubSpot, against recorded API
-// shapes), the email-to-text step, and the evidence vault (api/_vault.js).
+// shapes) and the email-to-text step.
 // No network: fetch is replaced with canned responses.
 import assert from 'node:assert/strict';
 
 process.env.CONNECTIONS_SECRET = 'test';
 const { PROVIDERS, emailText, draftOrder } = await import('../api/_esp.js');
-const { vaultItem, packFingerprint, matches } = await import('../api/_vault.js');
 
 const routes = [];
 globalThis.fetch = async (url, init = {}) => {
@@ -84,22 +83,4 @@ assert.ok(!hs.text.includes('Read all about it'), 'preview text kept apart from 
 const order = [...mcList, ...klList, ...hsList].sort(draftOrder).map(d => d.id);
 assert.deepEqual(order, ['k1', 'mc1', '11', '12', 'k2', 'mc2']);
 
-// ── Evidence vault ──
-const copyRec = { id: 'recAAAAAAAAAAAAAA', createdTime: '2026-12-05T10:00:00.000Z', fields: {
-  FileName: 'Mailchimp: Xmas launch', ContentType: 'email', SourceRef: 'mailchimp:mc1', MarketingCopy: 'Subject: Our biggest sale ever\n\nBest prices in the UK.',
-  Analysis: JSON.stringify({ violations: [{ severity: 'medium', regulation: 'CAP 3.7', issue: 'Superlative claim', requiresEvidence: true }] }) } };
-const item = vaultItem('copy', copyRec);
-assert.equal(item.outcome, 'Fix first');
-assert.equal(item.detail.source, 'Mailchimp campaign mc1');
-assert.ok(/^[a-f0-9]{64}$/.test(item.seal));
-assert.equal(vaultItem('copy', copyRec).seal, item.seal, 'same record, same seal');
-const edited = { ...copyRec, fields: { ...copyRec.fields, MarketingCopy: 'changed' } };
-assert.notEqual(vaultItem('copy', edited).seal, item.seal, 'a changed record has a different seal');
-assert.equal(vaultItem('campaign', { id: 'recB', createdTime: '2026-12-01T00:00:00Z', fields: { CampaignTitle: 'Not approved yet', DefenceStatus: 'building' } }), null, 'unapproved campaigns stay out');
-const camp = vaultItem('campaign', { id: 'recC', createdTime: '2026-12-01T00:00:00Z', fields: { CampaignTitle: 'Xmas', DefenceStatus: 'approved', ApprovedAt: '2026-12-04', ApprovedBy: 'Sam', ApprovalHash: 'abc', SignoffJson: JSON.stringify({ status: 'approved', decidedBy: 'Alex', tokenHash: 'secret' }) } });
-assert.equal(camp.outcome, 'Signed off');
-assert.ok(!JSON.stringify(camp).includes('secret'), 'sign-off token hash never in the vault');
-assert.ok(matches(item, 'xmas mailchimp') && !matches(item, 'summer'));
-assert.notEqual(packFingerprint([item, camp]), packFingerprint([camp, item]), 'fingerprint covers order');
-
-console.log('Pre-send pull and evidence vault: all checks passed');
+console.log('Pre-send pull: all checks passed');

@@ -89,9 +89,6 @@
     },
     "api/third-parties.js": {
       "maxDuration": 60
-    },
-    "api/report.js": {
-      "maxDuration": 30
     }
   },
   "headers": [
