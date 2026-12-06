@@ -326,7 +326,7 @@ export async function runOutsideCheck({ name, kind = 'partner', website, signupU
   if (!home) {
     out.site = { status: 'none' };
   } else if (isMetaUrl(home)) {
-    out.site = { status: 'skipped', reason: 'We do not check Facebook, Instagram or other Meta sites.' };
+    out.site = { status: 'skipped', reason: 'Facebook and Instagram checks are coming soon.' };
   } else {
     const origin = home;
     const rules = await robotsRules(origin).catch(() => []);
@@ -383,7 +383,7 @@ export async function runOutsideCheck({ name, kind = 'partner', website, signupU
 export async function traceSignup(url, tradingName) {
   const u = normaliseUrl(url);
   if (!u) return { ok: false, error: 'That does not look like a web address' };
-  if (isMetaUrl(u)) return { ok: false, error: 'We do not check Facebook, Instagram or other Meta pages. Paste the sign-up wording instead.' };
+  if (isMetaUrl(u)) return { ok: false, error: 'Facebook and Instagram checks are coming soon. For now, paste the sign-up wording instead.' };
   const origin = siteOf(u);
   const rules = await robotsRules(origin).catch(() => []);
   if (!robotsAllow(rules, new URL(u).pathname)) return { ok: false, error: 'That site asks automated tools not to read this page. Paste the sign-up wording instead.' };

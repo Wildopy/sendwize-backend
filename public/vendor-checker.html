@@ -668,7 +668,7 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
       <h3>Thinking of working with someone?</h3>
       <p>Paste their website (or just their name). In about 30 seconds you'll know if they've been in trouble, how they collect sign-ups, and whether their marketing would put your name at risk.</p>
       <div class="qc-in"><input id="qcInput" placeholder="leadpartner.co.uk" onkeydown="if(event.key==='Enter')runQuick()" aria-label="Company website or name"><button class="btn btn-primary" id="qcBtn" onclick="runQuick()"><i class="ph ph-magnifying-glass icon-16"></i>Check</button></div>
-      <div class="qc-hint">Public pages only. We never log in anywhere, we respect robots.txt and we don't check Facebook or Instagram.</div>
+      <div class="qc-hint">Public pages only. We never log in anywhere, we respect robots.txt. Facebook and Instagram checks are coming soon.</div>
     </div>
     <div class="qc-res empty" id="qcRes">Their result shows here.</div>
   </div>
@@ -783,7 +783,7 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
     </div>
   </div>
 
-    <p class="disc">Not legal advice. We read public pages only: we never log in, we respect robots.txt, we never check Facebook or Instagram, and we keep findings, not copies. Regulator records come from the ICO, ASA and CMA. Check anything important directly with the third party.</p>
+    <p class="disc">Not legal advice. We read public pages only: we never log in, we respect robots.txt, Facebook and Instagram checks are coming soon, and we keep findings, not copies. Regulator records come from the ICO, ASA and CMA. Check anything important directly with the third party.</p>
 </div>
 
 <footer class="sw-ph-footer">
@@ -1817,7 +1817,7 @@ function renderLive(rec) {
         }).join('');
   }
   html += '<div class="pw-section" style="margin-top:18px"><h3>Page would not open?</h3>'
-    + '<div class="pw-sub">Instagram and TikTok often hide posts from automatic checks. Paste the caption and we check that instead.</div>'
+    + '<div class="pw-sub">Instagram and Facebook checks are coming soon, and TikTok often hides posts from automatic checks. Paste the caption and we check that instead.</div>'
     + '<div class="fg"><label>Which post</label><input type="url" id="live-paste-url" placeholder="Link to the post (optional)"></div>'
     + '<div class="fg"><label>Caption or post text</label><textarea id="live-paste-text" rows="3"></textarea></div>'
     + '<button class="btn btn-ghost btn-sm" onclick="checkCaption(\''+escJ(rec.id)+'\')">Check this text</button></div>';

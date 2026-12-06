@@ -373,7 +373,7 @@ async function handleAnswer(req, res, userId) {
 
 // ── LIVE POSTS (affiliates and influencers) ───────────────────
 async function checkUrl(url) {
-  if (isMetaUrl(url)) return { url, read: false, error: 'We do not check Facebook or Instagram. Paste the caption instead.' };
+  if (isMetaUrl(url)) return { url, read: false, error: 'Facebook and Instagram checks are coming soon. For now, paste the caption instead.' };
   const page = await fetchPage(url).catch(e => ({ ok: false, error: e.message }));
   if (!page.ok) return { url, read: false, error: page.error || 'Could not read the page' };
   const text = htmlToText(page.html);
@@ -496,7 +496,7 @@ async function handleSetSite(req, res, userId, auth) {
   if (!rec) return;
   const site = website ? siteOf(website) : null;
   if (website && !site) return res.status(400).json({ error: 'That does not look like a web address' });
-  if (site && isMetaUrl(site)) return res.status(400).json({ error: 'We do not check Facebook, Instagram or other Meta sites. Add their own website instead.' });
+  if (site && isMetaUrl(site)) return res.status(400).json({ error: 'Facebook and Instagram checks are coming soon. For now, add their own website.' });
   const su = signupUrl ? normaliseUrl(signupUrl) : null;
   const w = readWatch(rec.fields);
   w.website = site;
@@ -551,7 +551,7 @@ function quickVerdict(o) {
 async function handleQuickCheck(req, res, userId, auth) {
   const q = String(req.body?.query || '').trim().slice(0, 200);
   if (q.length < 3) return res.status(400).json({ error: 'Type a company name or paste their website' });
-  if (isMetaUrl(q) || (!normaliseUrl(q) && isMetaName(q))) return res.status(400).json({ error: 'We do not check Meta, Facebook or Instagram.' });
+  if (isMetaUrl(q) || (!normaliseUrl(q) && isMetaName(q))) return res.status(400).json({ error: 'Facebook and Instagram checks are coming soon. For now, paste their own website.' });
   if (!(await checkLimit(req, res, auth, 'vendor_check'))) return;
   const url = normaliseUrl(q);
   const name = String(req.body?.name || '').trim().slice(0, 120) || (url ? nameFromHost(hostOf(url)) : q);
