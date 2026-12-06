@@ -30,7 +30,7 @@
     },
     {
       "path": "/api/third-parties?action=recheck",
-      "schedule": "0 6 1 * *"
+      "schedule": "0 6 * * *"
     }
   ],
   "functions": {

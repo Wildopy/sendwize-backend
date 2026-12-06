@@ -54,6 +54,7 @@ import { verifiedDomains, urlOnDomains } from './_owned-domains.js';
 import { createHash } from 'crypto';
 import { offerMarkers, markersOnPage } from './_signoff.js';
 import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
+import { flagThirdParties } from './_partner-watch.js';
 
 const APP_URL = 'https://sendwize-backend.vercel.app';
 
@@ -897,6 +898,22 @@ export default async function handler(req, res) {
         }
       }
 
+      // Third parties: anyone a member works with who is in this ruling
+      // gets it added to their record and a same-day alert (v2.4)
+      try {
+        const hits = await flagThirdParties(item, atFetch);
+        for (const h of hits) {
+          results.thirdPartyAlerts = (results.thirdPartyAlerts || 0) + 1;
+          if (!h.userId) continue;
+          await fetch(`${APP_URL}/api/data?action=send-alert`, {
+            method: 'POST', headers: internalHeaders(),
+            body: JSON.stringify({ userId: h.userId, alertType: 'third_party_ruling', partnerName: h.name, regulator: h.action.regulator, rulingSummary: h.action.summary }),
+          }).catch(e => console.error('Third-party alert email failed (non-fatal):', e.message));
+        }
+      } catch (te) {
+        console.error('Third-party match failed (non-fatal):', te.message);
+      }
+
     } catch (e) {
       console.error(`Error processing item (${item.companyName}):`, e.message);
       results.errors.push({ company: item.companyName, error: e.message });
@@ -948,6 +965,7 @@ export default async function handler(req, res) {
       written:          results.written,
       skipped:          results.skipped,
       competitorAlerts: results.competitorAlerts,
+      thirdPartyAlerts: results.thirdPartyAlerts || 0,
       breakdown:        { ICO: icoItems.length, ASA: asaItems.length, CMA: cmaItems.length },
     },
     promoScan: {
