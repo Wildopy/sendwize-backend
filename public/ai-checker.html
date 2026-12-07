@@ -234,7 +234,47 @@
       .call-row { justify-content: center; }
       .nc-row { flex-direction: column; align-items: flex-start; gap: 4px; }
     }
-  </style>
+  
+    /* v8: scheduled email or paste, sending details on one line, the pre-send result */
+    .mode-tabs { display: flex; gap: 6px; background: #f3f2ef; padding: 4px; border-radius: 10px; margin-bottom: 16px; }
+    .mode-tabs button { flex: 1; border: none; background: none; padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+    .mode-tabs button.on { background: var(--white); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .pulled-note { display: none; font-size: 13px; line-height: 1.5; background: #fff7ef; border: 1px solid #fde3c8; border-radius: var(--radius); padding: 12px 16px; margin: -6px 0 16px; }
+    .pulled-note.show { display: block; }
+    .pulled-note b { color: var(--text); }
+    .ctx { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 16px; }
+    .ctx-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; background: none; border: none; font: inherit; text-align: left; cursor: pointer; }
+    .ctx-t { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
+    .ctx-sum { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ctx-sum .warn { color: #b45309; font-weight: 600; }
+    .ctx-sum .risk { color: var(--red); font-weight: 600; }
+    .ctx-edit { font-size: 13px; font-weight: 600; color: var(--orange); white-space: nowrap; }
+    .ctx-body { padding: 0 18px 18px; border-top: 1px solid var(--border); }
+    .ctx-intro { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 12px 0 14px; }
+    .ctx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+    .ctx-q { display: block; }
+    .ctx-q span { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+    .ctx-q select { width: 100%; }
+    .ctx-risk { font-size: 12px; color: var(--red); font-weight: 600; line-height: 1.5; margin-top: 12px; }
+    .ctx-risk:empty { display: none; }
+    .ps { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 20px; }
+    .ps-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .ps-h { font-size: 18px; font-weight: 700; line-height: 1.35; margin: 0 0 16px; }
+    .ps-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .ps-num { border: 1px solid var(--border-mid); border-radius: 10px; padding: 12px 14px; }
+    .ps-num b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+    .ps-num span { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
+    .ps-num.save b { color: #15803d; }
+    .ps-part { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
+    .ps-part .call-label { flex-shrink: 0; align-self: flex-start; min-width: 84px; text-align: center; }
+    .ps-part .call-label.none { color: var(--muted); }
+    .ps-part b { display: block; }
+    .ps-part ul { margin: 4px 0 0; padding-left: 18px; color: var(--text); }
+    .ps-part .m { color: var(--muted); }
+    .ps-part a { color: var(--orange); font-weight: 600; text-decoration: none; }
+    .ps-wait { font-size: 13px; color: var(--muted); }
+    @media (max-width: 640px) { .ctx-grid, .ps-nums { grid-template-columns: 1fr; } .ctx-sum { white-space: normal; } .ctx-row { flex-wrap: wrap; } .mode-tabs button { font-size: 13px; padding: 9px 6px; } }
+</style>
 </head>
 <body>
 
@@ -261,77 +301,62 @@
 
   <div class="page-header">
     <h1 class="page-title">Copy checker</h1>
-    <p class="page-subtitle">Paste an email, SMS or ad before it goes out. You get one answer for the copy, Go, Fix first or Hold, with each issue against PECR, UK GDPR, the ASA CAP Code and CMA/DMCCA, and a suggested rewrite. Not legal advice.</p>
+    <p class="page-subtitle">Check an email from Mailchimp, Klaviyo or HubSpot before it sends, or paste any email, SMS or ad. You get Go, Fix first or Hold for the words, the list it goes to and the pages it links to, with each issue against PECR, UK GDPR, the ASA CAP Code and CMA/DMCCA, and a suggested rewrite. Not legal advice.</p>
   </div>
 
   <div class="error-box" id="errorBox"></div>
 
   <div id="formSection">
 
+    <div class="mode-tabs" id="modeTabs" role="tablist">
+      <button type="button" role="tab" data-mode="email" onclick="setMode('email')">Check a scheduled email</button>
+      <button type="button" role="tab" data-mode="paste" onclick="setMode('paste')">Paste new copy</button>
+    </div>
+
     <div id="espDrafts"></div>
+    <div class="pulled-note" id="pulledNote"></div>
 
-    <div class="context-panel" id="contextPanel">
-      <div class="context-header" onclick="toggleContext()" id="contextHeader">
-        <div class="context-header-left">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span class="context-title">Sending Context</span>
-              <span class="context-badge">Recommended</span>
-            </div>
-            <div class="context-subtitle" id="contextSubtitle">4 questions &mdash; catches consent chain issues that content analysis misses</div>
-          </div>
+    <div id="formBody">
+    <div class="ctx" id="contextPanel">
+      <button type="button" class="ctx-row" onclick="toggleContext()" aria-expanded="false" id="contextHeader">
+        <span class="ctx-t">Sending details</span>
+        <span class="ctx-sum" id="contextSummary">Not answered yet</span>
+        <span class="ctx-edit" id="contextEdit">Change</span>
+      </button>
+      <div class="ctx-body" id="contextBody" style="display:none">
+        <p class="ctx-intro">The words can't show who the email goes to or who it's from. These four answers let the check flag consent and sender risks. Sendwize remembers them for next time.</p>
+        <div class="ctx-grid">
+          <label class="ctx-q"><span>Who is sending it?</span>
+            <select id="ctxSender" onchange="onContextChange()">
+              <option value="">Choose…</option>
+              <option value="direct">We send it from our own email platform</option>
+              <option value="thirdParty">An agency or platform sends it for us</option>
+            </select></label>
+          <label class="ctx-q"><span>Where did the list come from?</span>
+            <select id="ctxSource" onchange="onContextChange()">
+              <option value="">Choose…</option>
+              <option value="direct">Our own customers or website sign-ups</option>
+              <option value="purchased">Bought or rented from a third party</option>
+              <option value="partner">A partner or affiliate</option>
+              <option value="mixed">Mixed sources</option>
+            </select></label>
+          <label class="ctx-q"><span>Did they agree to hear from you by name?</span>
+            <select id="ctxConsent" onchange="onContextChange()">
+              <option value="">Choose…</option>
+              <option value="specific">Yes, from us by name</option>
+              <option value="softOptIn">Soft opt-in: existing customers, similar products</option>
+              <option value="thirdParty">They agreed to a third party or "our partners"</option>
+              <option value="notSure">Not sure</option>
+            </select></label>
+          <label class="ctx-q"><span>Does the From name match who collected consent?</span>
+            <select id="ctxFrom" onchange="onContextChange()">
+              <option value="">Choose…</option>
+              <option value="yes">Yes, same organisation</option>
+              <option value="no">No, a different sender</option>
+              <option value="notSure">Not sure</option>
+            </select></label>
         </div>
-        <svg class="context-chevron open" id="contextChevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l4 4 4-4"/></svg>
-      </div>
-
-      <div class="context-body" id="contextBody">
-        <p class="context-intro">
-          Copy analysis catches what&rsquo;s <strong>in</strong> the email. These four questions catch what <strong>isn&rsquo;t</strong> &mdash; the list source, the consent basis, the sender identity, and the From-name match. They take 30 seconds and let the scanner flag risks that have historically cost UK businesses six-figure fines.
-          <br><br>
-          <button class="context-skip" onclick="skipContext(event)">Skip &mdash; analyse copy only</button>
-        </p>
-
-        <div class="context-question">
-          <div class="context-q-label"><span class="context-q-num">1</span>Who is sending this?</div>
-          <div class="radio-group">
-            <label class="radio-option"><input type="radio" name="senderRelationship" value="direct" onchange="onContextChange()"><div class="radio-option-text">We are sending it directly from our own platform or ESP</div></label>
-            <label class="radio-option"><input type="radio" name="senderRelationship" value="thirdParty" onchange="onContextChange()"><div class="radio-option-text">A third-party agency or platform is sending on our behalf<div class="radio-option-risk">&#9888; From name must match the organisation that collected consent</div></div></label>
-          </div>
-        </div>
-
-        <div class="context-question">
-          <div class="context-q-label"><span class="context-q-num">2</span>Where did this contact list come from?</div>
-          <div class="radio-group">
-            <label class="radio-option"><input type="radio" name="listSource" value="direct" onchange="onContextChange()"><div class="radio-option-text">We collected it directly from our own customers or website sign-ups</div></label>
-            <label class="radio-option"><input type="radio" name="listSource" value="purchased" onchange="onContextChange()"><div class="radio-option-text">Purchased or rented from a third party<div class="radio-option-risk">&#9888; High risk &mdash; ZMLUK fined &pound;105,000 for this in 2025</div></div></label>
-            <label class="radio-option"><input type="radio" name="listSource" value="partner" onchange="onContextChange()"><div class="radio-option-text">Provided by a partner or affiliate<div class="radio-option-risk">&#9888; Verify the consent trail &mdash; Saga fined &pound;225,000 for indirect consent (2021)</div></div></label>
-            <label class="radio-option"><input type="radio" name="listSource" value="mixed" onchange="onContextChange()"><div class="radio-option-text">Mixed sources</div></label>
-          </div>
-        </div>
-
-        <div class="context-question">
-          <div class="context-q-label"><span class="context-q-num">3</span>Did recipients specifically consent to receive marketing from your organisation by name?</div>
-          <div class="radio-group">
-            <label class="radio-option"><input type="radio" name="consentSpecificity" value="specific" onchange="onContextChange()"><div class="radio-option-text">Yes &mdash; they specifically consented to our organisation by name</div></label>
-            <label class="radio-option"><input type="radio" name="consentSpecificity" value="softOptIn" onchange="onContextChange()"><div class="radio-option-text">Soft opt-in &mdash; existing customers, marketing for similar products/services</div></label>
-            <label class="radio-option"><input type="radio" name="consentSpecificity" value="thirdParty" onchange="onContextChange()"><div class="radio-option-text">They consented to a third party or &ldquo;our partners&rdquo; &mdash; not specifically our organisation<div class="radio-option-risk">&#9888; Critical &mdash; not valid consent under PECR</div></div></label>
-            <label class="radio-option"><input type="radio" name="consentSpecificity" value="notSure" onchange="onContextChange()"><div class="radio-option-text">Not sure<div class="radio-option-risk">&#9888; If unsure, assume consent is not valid and do not send</div></div></label>
-          </div>
-        </div>
-
-        <div class="context-question">
-          <div class="context-q-label"><span class="context-q-num">4</span>Does the From name match the organisation that collected the consent?</div>
-          <div class="radio-group">
-            <label class="radio-option"><input type="radio" name="fromNameMatch" value="yes" onchange="onContextChange()"><div class="radio-option-text">Yes &mdash; the From name is the same organisation that collected consent</div></label>
-            <label class="radio-option"><input type="radio" name="fromNameMatch" value="no" onchange="onContextChange()"><div class="radio-option-text">No &mdash; different sender<div class="radio-option-risk">&#9888; Sender identity may be concealed &mdash; PECR Reg 23</div></div></label>
-            <label class="radio-option"><input type="radio" name="fromNameMatch" value="notSure" onchange="onContextChange()"><div class="radio-option-text">Not sure</div></label>
-          </div>
-        </div>
-
-        <div class="context-status" id="contextStatus">
-          <div class="context-status-dot" id="contextDot"></div>
-          <span id="contextStatusText">0 of 4 questions answered</span>
-        </div>
+        <div class="ctx-risk" id="contextRisk"></div>
       </div>
     </div>
 
@@ -382,6 +407,10 @@
         <label for="campaignName">Campaign / file name</label>
         <input type="text" id="campaignName" placeholder="e.g. Summer Sale Email &mdash; June 2026" />
       </div>
+      <div class="form-group" id="listGroup" style="display:none">
+        <label for="listPick">List it goes to <span style="color:var(--muted);font-weight:400;">(optional: adds the list's consent check from List health)</span></label>
+        <select id="listPick"><option value="">Don't check the list</option></select>
+      </div>
       <div class="form-group" id="fromGroup">
         <label for="fromLine" id="fromLabel">From <span style="color:var(--muted);font-weight:400;">(name and address it&rsquo;s sent from)</span></label>
         <input type="text" id="fromLine" placeholder="e.g. Brightside Home &lt;hello@brightsidehome.co.uk&gt;" />
@@ -425,7 +454,8 @@
       <div style="font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5">Checks use the rules for your sector from your <a id="profileLink" href="/profile.html" style="color:var(--orange);font-weight:600;text-decoration:none">business profile</a>, plus your own <a id="houseRulesLink" href="/house-rules.html" style="color:var(--orange);font-weight:600;text-decoration:none">house rules</a> (banned words, required wording, approved claims).</div>
     </div>
 
-    <button class="btn-primary" id="submitBtn" onclick="runCheck()">Run Compliance Check</button>
+    <button class="btn-primary" id="submitBtn" onclick="runCheck()">Run check</button>
+    </div>
     <button class="btn-demo" id="demoBtn" onclick="runDemo()">
       <span class="demo-pill">DEMO</span>
       Try with example data
@@ -445,6 +475,7 @@
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8a6 6 0 1 0 6-6"/><path d="M2 4v4h4"/></svg>
       New check
     </button>
+    <div id="presendCard"></div>
     <div class="risk-banner" id="riskBanner">
       <div class="risk-score-circle" id="riskCircle">
         <span class="risk-score-num" id="riskNum">&mdash;</span>
@@ -599,6 +630,8 @@
     if (checkId) openPastCheck(checkId);
     prefillFromLink();
     loadPastChecks();
+    loadListNames();
+    setContext(rememberedContext());
   }
 
   // ── Past checks: list the member's saved checks and reopen one ──
@@ -647,6 +680,7 @@
         document.getElementById('fromLine').value = mFrom ? mFrom[1] : '';
         document.getElementById('subjectLine').value = mSubj ? mSubj[1] : '';
         document.getElementById('copyText').value = bodyText === '(Image only)' ? '' : bodyText;
+        presend = null; presendPending = false;
         renderResults({
           score: f.RiskScore, verdict: f.Verdict, summary: a.summary || '',
           violations: (a.violations || []).map(function(v) { var c = Object.assign({}, v); delete c._fromContext; delete c._fixType; return c; }),
@@ -690,50 +724,66 @@
     if (fp) fp.style.display = 'none';
   }
 
-  var contextOpen = true;
-  function toggleContext() {
-    contextOpen = !contextOpen;
-    document.getElementById('contextBody').style.display = contextOpen ? '' : 'none';
-    document.getElementById('contextChevron').classList.toggle('open', contextOpen);
+  // ── Sending details: four answers on one line ──
+  // The answers feed the same sendingContext the check always used. They
+  // are remembered per member, so pasted copy only needs them once.
+  var contextOpen = false;
+  var CTX = [
+    { id: 'ctxSender',  key: 'senderRelationship', short: { direct: 'Sent by you', thirdParty: 'Sent by an agency' } },
+    { id: 'ctxSource',  key: 'listSource',         short: { direct: 'Own sign-ups', purchased: 'Bought list', partner: 'Partner list', mixed: 'Mixed sources' } },
+    { id: 'ctxConsent', key: 'consentSpecificity', short: { specific: 'Consent to you by name', softOptIn: 'Soft opt-in', thirdParty: 'Consent to a third party', notSure: 'Consent not sure' } },
+    { id: 'ctxFrom',    key: 'fromNameMatch',      short: { yes: 'From name matches', no: 'Different From name', notSure: 'From name not sure' } },
+  ];
+  var CTX_RISK = { listSource: ['purchased', 'partner'], consentSpecificity: ['thirdParty', 'notSure'], fromNameMatch: ['no'] };
+  var CTX_RISK_TEXT = {
+    'listSource:purchased': 'Bought or rented lists are not valid consent. ZMLUK was fined £105,000 for this in 2025.',
+    'listSource:partner': 'Check the consent trail. Saga was fined for marketing on indirect consent.',
+    'consentSpecificity:thirdParty': 'Consent given to "partners" is not consent to you under PECR.',
+    'consentSpecificity:notSure': 'If you are not sure, treat the consent as not valid.',
+    'fromNameMatch:no': 'The sender may not be clear to the reader (PECR Regulation 23).',
+  };
+  function ctxEl(id) { return document.getElementById(id); }
+  function toggleContext(force) {
+    contextOpen = typeof force === 'boolean' ? force : !contextOpen;
+    ctxEl('contextBody').style.display = contextOpen ? '' : 'none';
+    ctxEl('contextHeader').setAttribute('aria-expanded', contextOpen ? 'true' : 'false');
+    ctxEl('contextEdit').textContent = contextOpen ? 'Done' : 'Change';
   }
-  function skipContext(e) {
-    e.stopPropagation();
-    contextSkipped = true;
-    contextOpen = false;
-    document.getElementById('contextBody').style.display = 'none';
-    document.getElementById('contextChevron').classList.remove('open');
-    document.getElementById('contextSubtitle').textContent = 'Skipped \u2014 copy-only analysis';
+  function ctxValues() {
+    var o = {};
+    CTX.forEach(function(q) { o[q.key] = ctxEl(q.id).value || null; });
+    return o;
   }
-  function onContextChange() {
-    var q1 = document.querySelector('input[name="senderRelationship"]:checked')?.value;
-    var q2 = document.querySelector('input[name="listSource"]:checked')?.value;
-    var q3 = document.querySelector('input[name="consentSpecificity"]:checked')?.value;
-    var q4 = document.querySelector('input[name="fromNameMatch"]:checked')?.value;
-    var answered = [q1, q2, q3, q4].filter(Boolean).length;
-    document.querySelectorAll('.radio-option').forEach(function(el) {
-      el.classList.toggle('selected', el.querySelector('input[type="radio"]')?.checked || false);
+  function setContext(vals, opts) {
+    CTX.forEach(function(q) {
+      var v = vals && vals[q.key];
+      if (v && q.short[v] && (!opts || !opts.onlyEmpty || !ctxEl(q.id).value)) ctxEl(q.id).value = v;
     });
-    var isHighRisk = q2 === 'purchased' || q2 === 'partner' || q3 === 'thirdParty' || q3 === 'notSure' || q4 === 'no';
-    var dot  = document.getElementById('contextDot');
-    var text = document.getElementById('contextStatusText');
-    dot.className = 'context-status-dot ' + (answered === 0 ? '' : isHighRisk ? 'risk' : 'answered');
-    text.textContent = answered === 4
-      ? (isHighRisk ? '\u26a0 Potential consent chain issues detected \u2014 AI will flag these' : '\u2713 All answered \u2014 no context issues detected')
-      : answered + ' of 4 questions answered';
-    if (answered > 0) {
-      document.getElementById('contextSubtitle').textContent = answered === 4
-        ? (isHighRisk ? 'Issues detected \u2014 will be included in analysis' : 'Complete \u2014 no context issues')
-        : answered + ' of 4 answered';
-    }
+    onContextChange({ quiet: true });
+  }
+  function onContextChange(opts) {
+    var v = ctxValues();
+    var parts = [], missing = 0, risks = [];
+    CTX.forEach(function(q) {
+      var val = v[q.key];
+      if (!val) { missing++; return; }
+      var risky = (CTX_RISK[q.key] || []).indexOf(val) !== -1;
+      parts.push(risky ? '<span class="risk">' + escH(q.short[val]) + '</span>' : escH(q.short[val]));
+      if (risky && CTX_RISK_TEXT[q.key + ':' + val]) risks.push(CTX_RISK_TEXT[q.key + ':' + val]);
+    });
+    var sum = parts.join(' &middot; ');
+    if (missing) sum += (sum ? ' &middot; ' : '') + '<span class="warn">' + (missing === 4 ? 'Not answered yet' : missing + ' not answered') + '</span>';
+    ctxEl('contextSummary').innerHTML = sum;
+    ctxEl('contextRisk').innerHTML = risks.map(escH).join('<br>');
+    if (!(opts && opts.quiet) && userId) { try { localStorage.setItem('sw_ctx_' + userId, JSON.stringify(v)); } catch (e) {} }
+  }
+  function rememberedContext() {
+    try { return JSON.parse(localStorage.getItem('sw_ctx_' + userId) || 'null'); } catch (e) { return null; }
   }
   function getSendingContext() {
-    if (contextSkipped) return null;
-    var q1 = document.querySelector('input[name="senderRelationship"]:checked')?.value;
-    var q2 = document.querySelector('input[name="listSource"]:checked')?.value;
-    var q3 = document.querySelector('input[name="consentSpecificity"]:checked')?.value;
-    var q4 = document.querySelector('input[name="fromNameMatch"]:checked')?.value;
-    if (!q1 && !q2 && !q3 && !q4) return null;
-    return { senderRelationship: q1||null, listSource: q2||null, consentSpecificity: q3||null, fromNameMatch: q4||null };
+    var v = ctxValues();
+    if (!v.senderRelationship && !v.listSource && !v.consentSpecificity && !v.fromNameMatch) return null;
+    return v;
   }
 
   var typePlaceholders = {
@@ -759,6 +809,8 @@
     var inf = currentContentType === 'influencer';
     document.getElementById('influencerGroup').style.display = inf ? '' : 'none';
     document.getElementById('contextPanel').style.display = inf ? 'none' : '';
+    // The list check only makes sense for something sent to a list
+    document.getElementById('listGroup').style.display = (currentContentType === 'email' || currentContentType === 'sms') && listNames.length ? '' : 'none';
   }
 
   // Raj: "Check with Sendwize" sends selected copy here (via the dashboard,
@@ -889,6 +941,8 @@
     if (!copy && !uploadedImages.length && !uploadedDoc) { showError('Paste your marketing copy, or upload an image or document, before running a check.'); return; }
     lastCopy = [uploadedDoc ? 'File: ' + uploadedDoc.name : '', fromLine ? 'From: ' + fromLine : '', subject ? 'Subject: ' + subject : '', copy].filter(Boolean).join('\n') || '(Image only)';
     setLoadingState(true);
+    lastCopyCall = null;
+    if (!opts.recheckOf) startPresend(copy); else renderPresend();
     try {
       var sendingContext = getSendingContext();
       var payload = { userId: userId, contentType: currentContentType, content: copy, autoFix: !uploadedDoc };
@@ -915,11 +969,22 @@
   // The check is linked to the email (sourceRef) only while the copy is
   // exactly what was pulled, so an edited version never shows as a Go
   // against the email still sitting in the platform.
-  var pulled = null, draftsPanel = null;
+  var pulled = null, draftsPanel = null, mode = null, connected = null;
   function pulledMatches(copy, subject) { return pulled && pulled.copy === copy && pulled.subject === subject; }
+
+  // Two ways in: an email from the platform, or copy pasted in. In email
+  // mode the form stays hidden until an email is chosen.
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('#modeTabs button').forEach(function(b) { var on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.getElementById('espDrafts').style.display = m === 'email' ? '' : 'none';
+    document.getElementById('formBody').style.display = m === 'email' && !pulled ? 'none' : '';
+    document.getElementById('pulledNote').classList.toggle('show', m === 'email' && !!pulled);
+    if (m === 'paste' && pulled) { resetForm(); setMode('paste'); }
+  }
   function useDraft(j) {
     var e = j.email || {};
-    resetForm();
+    resetForm({ keepChoice: true });
     document.getElementById('contentType').value = 'email';
     onContentTypeChange();
     var copy = ((e.previewText ? 'Preview text: ' + e.previewText + '\n\n' : '') + (e.text || '')).trim();
@@ -927,16 +992,146 @@
     document.getElementById('fromLine').value = e.from || '';
     document.getElementById('subjectLine').value = e.subject || '';
     document.getElementById('copyText').value = copy;
-    pulled = { sourceRef: j.sourceRef, copy: copy, subject: (e.subject || '').trim() };
-    runCheck();
+    pulled = { sourceRef: j.sourceRef, copy: copy, subject: (e.subject || '').trim(), list: e.list || '', links: e.links || [], platform: j.name || '' };
+    // Sent from the member's own connected platform
+    setContext({ senderRelationship: 'direct' }, { onlyEmpty: true });
+    var lp = document.getElementById('listPick');
+    if (lp && e.list) { var hit = listNames.filter(function(n) { return n.toLowerCase() === e.list.toLowerCase(); })[0]; lp.value = hit || ''; }
+    var when = e.sendAt ? new Date(e.sendAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    var note = document.getElementById('pulledNote');
+    note.innerHTML = '<b>' + escH(e.name || 'Email') + '</b> from ' + escH(pulled.platform) + (when ? ' &middot; sends ' + escH(when) : ' &middot; draft') +
+      '<br>Goes to: ' + (e.list ? '<b>' + escH(e.list) + '</b>' : 'the platform didn\'t say which list') +
+      ' &middot; ' + landingCount(pulled.links) + '. Check the details below, then run the check.';
+    setMode('email');
+    document.getElementById('formBody').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // Rough count for the note: the server picks the real landing pages
+  function landingCount(links) {
+    var n = (links || []).filter(function(l) { return !/unsubscribe|preferences|list-manage|mailchimp|klaviyo|hubspot|facebook|instagram|twitter|x\.com|linkedin|tiktok|youtube|mailto:/i.test((l.url || '') + ' ' + (l.text || '')); }).length;
+    return n ? Math.min(n, 3) + ' linked page' + (Math.min(n, 3) === 1 ? '' : 's') + ' to check' : 'no landing page links';
   }
   function mountDrafts() {
     var el = document.getElementById('espDrafts');
-    if (!el || !userId || !window.SWConnect) return;
-    draftsPanel = SWConnect.mount(el, { mode: 'drafts', userId: userId, onDraft: useDraft, onOpen: openPastCheck });
+    if (!el || !userId || !window.SWConnect) { setMode('paste'); return; }
+    setMode(/[?&]drafts=1/.test(location.search) ? 'email' : 'paste');
+    draftsPanel = SWConnect.mount(el, {
+      mode: 'drafts', userId: userId, onDraft: useDraft, onOpen: openPastCheck,
+      onStatus: function(conns) {
+        var first = connected === null;
+        connected = conns;
+        if (conns === null) { document.getElementById('modeTabs').style.display = 'none'; setMode('paste'); return; }
+        // Connected members start on their scheduled emails
+        if (first && conns.length && !lastCopy && !document.getElementById('copyText').value) setMode('email');
+      },
+    });
     if (/[?&]drafts=1/.test(location.search)) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   window.addEventListener('load', mountDrafts);
+
+  // Lists that have been through List health, for the "List it goes to" picker
+  var listNames = [];
+  function loadListNames() {
+    swFetch(APP_URL + '/api/list-intelligence?action=lists&userId=' + encodeURIComponent(userId))
+      .then(function(r) { return r.ok ? r.json() : { lists: [] }; })
+      .then(function(j) {
+        listNames = (j.lists || []).map(function(l) { return l.listName; }).filter(Boolean);
+        var sel = document.getElementById('listPick');
+        sel.innerHTML = '<option value="">Don\'t check the list</option>' + listNames.map(function(n) { return '<option value="' + escH(n) + '">' + escH(n) + '</option>'; }).join('');
+        if (pulled && pulled.list) { var hit = listNames.filter(function(n) { return n.toLowerCase() === pulled.list.toLowerCase(); })[0]; sel.value = hit || ''; }
+        onContentTypeChange();
+      }).catch(function() {});
+  }
+
+  // ── The rest of the pre-send check: the list and the linked pages ──
+  // Runs beside the copy check. Its card sits above the copy result.
+  var presend = null, presendPending = false;
+  function linksIn(text) {
+    var out = [], re = /https?:\/\/[^\s<>"')\]]+/gi, m;
+    while ((m = re.exec(text || '')) && out.length < 40) out.push({ url: m[0].replace(/[.,;:!?]+$/, ''), text: '' });
+    return out;
+  }
+  function startPresend(copy) {
+    presend = null; presendPending = false;
+    if (currentContentType !== 'email' && currentContentType !== 'sms') return null;
+    var listName = (document.getElementById('listPick') || {}).value || (pulled && pulled.list) || '';
+    var links = pulled && pulledMatches(copy, document.getElementById('subjectLine').value.trim()) ? pulled.links : linksIn(copy);
+    if (!listName && !links.length && !pulled) return null;
+    presendPending = true;
+    return swFetch(APP_URL + '/api/connections?action=presend&userId=' + encodeURIComponent(userId), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: userId, listName: listName, links: links, copy: copy.slice(0, 6000) }),
+    }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }); })
+      .then(function(j) { presend = j; })
+      .catch(function(e) { presend = { error: e.message }; })
+      .then(function() { presendPending = false; renderPresend(); });
+  }
+  var lastCopyCall = null;
+  var CALL_NAMES = { go: 'Go', fix_first: 'Fix first', hold: 'Hold' };
+  var RANK = { go: 0, fix_first: 1, hold: 2 };
+  function gbp(n) { return '£' + Math.round(n || 0).toLocaleString('en-GB'); }
+  function renderPresend() {
+    var el = document.getElementById('presendCard');
+    if (!el) return;
+    if (!presend && !presendPending) { el.innerHTML = ''; setCopyScope(false); return; }
+    setCopyScope(true);
+    var qs = '?userId=' + encodeURIComponent(userId || '');
+    if (presendPending) { el.innerHTML = '<div class="ps"><div class="ps-wait">Checking the list and the linked pages too&hellip;</div></div>'; return; }
+    if (presend.error) { el.innerHTML = '<div class="ps"><div class="ps-wait">The list and linked pages couldn\'t be checked just now (' + escH(presend.error) + '). The copy result is below.</div></div>'; return; }
+    var a = presend.audience || {}, pg = presend.pages || {};
+    // One call: the copy's own answer joins the list and the pages
+    var parts = [
+      { name: 'the words', call: lastCopyCall },
+      { name: 'the list', call: a.checked ? a.call : null },
+      { name: 'the linked pages', call: pg.checked ? pg.call : null },
+    ];
+    var known = parts.filter(function(p) { return p.call; });
+    var worst = known.reduce(function(w, p) { return RANK[p.call] > RANK[w] ? p.call : w; }, 'go');
+    var missing = parts.filter(function(p) { return !p.call; }).map(function(p) { return p.name; });
+    var blame = known.filter(function(p) { return p.call === worst && worst !== 'go'; }).map(function(p) { return p.name; });
+    var join = function(x) { return x.length <= 1 ? x.join('') : x.slice(0, -1).join(', ') + ' and ' + x[x.length - 1]; };
+    var head = !known.length ? 'Nothing could be checked yet.'
+      : worst === 'hold' ? 'Hold this send. Something in ' + join(blame) + ' could put the campaign at risk.'
+      : worst === 'fix_first' ? 'Fix ' + join(blame) + ' first, then send.'
+      : missing.length ? 'Go on ' + join(known.map(function(p) { return p.name; })) + '.' : 'Go. The words, the list and the linked pages all check out.';
+    if (missing.length && known.length) head += ' Not checked: ' + join(missing) + '.';
+
+    var h = '<div class="ps"><div class="ps-head"><span class="call-label ' + (known.length ? worst : 'fix_first') + '">' + (known.length ? CALL_NAMES[worst] : 'Not checked') + '</span><span class="call-scope">Whole send</span></div>';
+    h += '<p class="ps-h">' + escH(head) + '</p>';
+    // The two numbers: risk on this list, and what dead weight costs
+    var nums = '';
+    if (a.checked && a.exposure) nums += '<div class="ps-num"><b>' + gbp(a.exposure.likely) + '</b><span>Potential ICO exposure from this list' + (a.exposure.low != null && a.exposure.high != null ? ', likely ' + gbp(a.exposure.low) + '&ndash;' + gbp(a.exposure.high) : '') + '. From similar published fines, not a prediction.</span></div>';
+    if (a.checked && a.savings && a.savings.contacts) nums += '<div class="ps-num save"><b>' + gbp(a.savings.monthly) + ' a month</b><span>Saved by dropping ' + Number(a.savings.contacts).toLocaleString('en-GB') + ' contacts who never engage or whose consent has run out.</span></div>';
+    if (nums) h += '<div class="ps-nums">' + nums + '</div>';
+
+    var badge = function(c) { return '<span class="call-label ' + (c || 'none') + '">' + (c ? CALL_NAMES[c] : 'Not checked') + '</span>'; };
+    h += '<div class="ps-part">' + badge(lastCopyCall) + '<div><b>The words</b><span class="m">' + (lastCopyCall ? 'Details below.' : 'Running&hellip;') + '</span></div></div>';
+    if (a.checked) {
+      var li = (a.issues || []).map(function(x) { return '<li>' + escH(x.text) + '</li>'; }).join('') + (a.notes || []).map(function(x) { return '<li class="m">' + escH(x) + '</li>'; }).join('');
+      h += '<div class="ps-part">' + badge(a.call) + '<div><b>The list: ' + escH(a.listName) + '</b><span class="m">' + escH(a.headline) + ' List health check from ' + escH(a.checkDate || '') + '.</span>' + (li ? '<ul>' + li + '</ul>' : '') + ' <a href="/list-intelligence.html' + qs + '">Open in List health &rarr;</a></div></div>';
+    } else {
+      h += '<div class="ps-part">' + badge(null) + '<div><b>The list</b><span class="m">' + escH(a.reason || 'Not checked.') + '</span> <a href="/list-intelligence.html' + qs + '">Check it in List health &rarr;</a></div></div>';
+    }
+    if (pg.checked) {
+      var pl = (pg.pages || []).map(function(p) {
+        var host = p.url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').slice(0, 60);
+        if (!p.scanned) return '<li class="m">' + escH(host) + ': couldn\'t be opened.</li>';
+        if (!p.findings.length) return '<li>' + escH(host) + ': nothing to review.</li>';
+        return '<li>' + escH(host) + ': ' + p.findings.map(function(f) { return escH(f.title); }).join('; ') + '.</li>';
+      }).join('');
+      h += '<div class="ps-part">' + badge(pg.call) + '<div><b>The linked pages</b><ul>' + pl + '</ul></div></div>';
+    } else {
+      h += '<div class="ps-part">' + badge(null) + '<div><b>The linked pages</b><span class="m">' + escH(pg.reason || 'Not checked.') + '</span></div></div>';
+    }
+    h += '<div class="ps-part" style="color:var(--muted);font-size:12px"><div>Information only, not legal advice. Each part is checked on its own; the copy result below covers the wording.</div></div></div>';
+    el.innerHTML = h;
+  }
+  // When the whole send is checked, the copy banner says it covers the words
+  function setCopyScope(whole) {
+    var sc = document.querySelector('#riskBanner .call-scope');
+    if (sc) sc.textContent = whole ? 'The words' : 'Copy only';
+    var nc = document.getElementById('notChecked');
+    if (nc) nc.style.display = whole && presend && !presend.error && presend.audience && presend.audience.checked && presend.pages && presend.pages.checked ? 'none' : '';
+  }
 
   function renderResults(data) {
     stopLoading();
@@ -963,8 +1158,10 @@
     } else {
       showCall(data.sendCall || copyCall(violations, []));
     }
+    lastCopyCall = data.verdict === 'Analysis Error' ? null : ((data.sendCall && data.sendCall.verdict) || copyCall(violations, []).verdict);
     document.getElementById('verdictSub').textContent = 'Copy score ' + score + ' out of 100. This answer covers the wording only, not who it goes to or the pages it links to.';
     renderNotChecked();
+    renderPresend();
     renderRulesApplied(data);
 
     // Rewrite panel
@@ -1144,7 +1341,8 @@
     } catch(e) {}
   }
 
-  function resetForm() {
+  function resetForm(ro) {
+    ro = ro || {};
     document.getElementById('resultsSection').classList.remove('show');
     document.getElementById('formSection').style.display = 'block';
     document.getElementById('rewritePanel').classList.remove('show');
@@ -1153,20 +1351,20 @@
     ['copyText','campaignName','fromLine','subjectLine'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
     uploadedImages = []; renderImagePreviews();
     uploadedDoc = null; renderDoc();
-    document.querySelectorAll('.radio-option input[type="radio"]').forEach(function(r) { r.checked = false; });
-    document.querySelectorAll('.radio-option').forEach(function(el) { el.classList.remove('selected'); });
-    contextSkipped = false; contextOpen = true;
-    document.getElementById('contextBody').style.display = '';
-    document.getElementById('contextChevron').classList.add('open');
-    document.getElementById('contextSubtitle').textContent = '4 questions \u2014 catches consent chain issues that content analysis misses';
-    document.getElementById('contextDot').className = 'context-status-dot';
-    document.getElementById('contextStatusText').textContent = '0 of 4 questions answered';
+    CTX.forEach(function(q) { ctxEl(q.id).value = ''; });
+    setContext(rememberedContext());
+    toggleContext(false);
+    var lp = document.getElementById('listPick'); if (lp) lp.value = '';
+    presend = null; presendPending = false; renderPresend();
+    document.getElementById('pulledNote').classList.remove('show');
+    if (draftsPanel && draftsPanel.clearChoice && !ro.keepChoice) draftsPanel.clearChoice();
     clearError();
     lastCopy = '';
     lastCheckSourceRecordId = null;
     evidenceCertifications = [];
     evidenceMap = {};
     pulled = null;
+    if (mode) setMode(mode);
     var finishBtn = document.getElementById('finishSaveBtn');
     if (finishBtn) { finishBtn.disabled = false; finishBtn.textContent = 'Finish & return to dashboard'; }
     var fp = document.getElementById('finishPanel');

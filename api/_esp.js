@@ -14,7 +14,8 @@
 //   campaigns(key, o)        → { headers, rows }    one row per sent campaign
 //   drafts(key)              → [{ id, name, subject, status, sendAt, list, updatedAt }]
 //                              emails not sent yet: drafts and scheduled
-//   draft(key, id)           → { id, name, subject, previewText, from, text, links, status, sendAt, list }
+//   draft(key, id)           → { id, name, subject, previewText, from, text, links, status, sendAt, list, listIds }
+//                              listIds: the lists it goes to, where the platform says
 //                              the email itself, as text the Copy Checker reads
 //
 // Keys are stored encrypted (AES-256-GCM) with CONNECTIONS_SECRET, or the
@@ -256,7 +257,7 @@ const klaviyo = {
     } catch (e) { if (e.status !== 404 && e.status !== 502) throw e; }
     if (!html && !text) throw userError('That Klaviyo campaign has no email content yet. Add a template, then check it.', 404);
     const st = klStatus(a.status) || 'draft';
-    return { id: j.data.id, name: a.name || 'Campaign', subject: c.subject || '', previewText: c.preview_text || '', from: [c.from_label, c.from_email ? `<${c.from_email}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? klSendAt(a) : null, list: '', ...bodyOf(html, text) };
+    return { id: j.data.id, name: a.name || 'Campaign', subject: c.subject || '', previewText: c.preview_text || '', from: [c.from_label, c.from_email ? `<${c.from_email}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? klSendAt(a) : null, list: '', listIds: (a.audiences?.included || []).map(String).slice(0, 10), ...bodyOf(html, text) };
   },
 };
 
@@ -347,7 +348,7 @@ const mailchimp = {
     if (!html && !text) throw userError('That Mailchimp campaign has no content yet. Design the email, then check it.', 404);
     const s = c.settings || {};
     const scheduled = c.status === 'schedule' || c.status === 'paused';
-    return { id: c.id, name: s.title || s.subject_line || 'Campaign', subject: s.subject_line || '', previewText: s.preview_text || '', from: [s.from_name, s.reply_to ? `<${s.reply_to}>` : ''].filter(Boolean).join(' '), status: scheduled ? 'scheduled' : 'draft', sendAt: scheduled ? (c.send_time || null) : null, list: c.recipients?.list_name || '', ...bodyOf(html, text) };
+    return { id: c.id, name: s.title || s.subject_line || 'Campaign', subject: s.subject_line || '', previewText: s.preview_text || '', from: [s.from_name, s.reply_to ? `<${s.reply_to}>` : ''].filter(Boolean).join(' '), status: scheduled ? 'scheduled' : 'draft', sendAt: scheduled ? (c.send_time || null) : null, list: c.recipients?.list_name || '', listIds: c.recipients?.list_id ? [String(c.recipients.list_id)] : [], ...bodyOf(html, text) };
   },
 };
 
@@ -477,7 +478,7 @@ const hubspot = {
     const { html, preview } = hsHtml(e.content);
     if (!html) throw userError('That HubSpot email has no content yet. Add some, then check it.', 404);
     const st = hsStatus(e.state) || 'draft';
-    return { id: String(e.id), name: e.name || e.subject || 'Email', subject: e.subject || '', previewText: preview || e.previewText || '', from: [e.from?.fromName, e.from?.replyTo ? `<${e.from.replyTo}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? (e.publishDate || null) : null, list: '', ...bodyOf(html, '') };
+    return { id: String(e.id), name: e.name || e.subject || 'Email', subject: e.subject || '', previewText: preview || e.previewText || '', from: [e.from?.fromName, e.from?.replyTo ? `<${e.from.replyTo}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? (e.publishDate || null) : null, list: '', listIds: [...(e.to?.contactIlsLists?.include || []), ...(e.to?.contactLists?.include || [])].map(String).slice(0, 10), ...bodyOf(html, '') };
   },
 };
 
