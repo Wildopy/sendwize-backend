@@ -15,17 +15,32 @@
 //   POST ?action=pull-contacts  { provider, listId } → { headers, rows, truncated }
 //   POST ?action=pull-campaigns { provider }         → { headers, rows }
 //   GET  ?action=responses  [provider]           → recent sends with rates and flags
+//   GET  ?action=drafts     provider             → emails not sent yet (drafts and
+//                                                  scheduled), each with its last
+//                                                  Copy Checker answer, if any
+//   POST ?action=draft      { provider, id }     → one email as text for the Copy Checker
+//   GET  ?action=send-watch (cron)               → emails each member has scheduled
+//                                                  in the next 30 hours without a Go
+//                                                  get one reminder email per member
+//
+// Pre-send checks are matched to the email by AI_Compliance_Checks.SourceRef
+// ("mailchimp:<campaign id>"), which analyze-copy writes when the Copy
+// Checker ran on a pulled email. Without that field the list still works,
+// matched by the check's name instead.
 //
 // Airtable table: Connections
 //   UserID, Provider, KeyEnc (long text), KeyMask, Account, ConnectedAt,
 //   LastUsedAt
+//          AI_Compliance_Checks: SourceRef (single line text), new
 // Env: CONNECTIONS_SECRET (recommended; falls back to INTERNAL_API_SECRET)
 // ─────────────────────────────────────────────────────────────
 
 import { atFetch } from './_airtable.js';
-import { requireAuth, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireInternal, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
-import { PROVIDERS, sealKey, openKey, maskKey, responseSummary } from './_esp.js';
+import { PROVIDERS, sealKey, openKey, maskKey, responseSummary, draftOrder } from './_esp.js';
+import { sendCall } from './_send-call.js';
+import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
 
 const TABLE = 'Connections';
 const esc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -102,6 +117,116 @@ async function handleDisconnect(req, res, userId) {
   return res.json({ success: true });
 }
 
+
+// ── Pre-send checks ──────────────────────────────────────────
+const APP_URL = 'https://sendwize-backend.vercel.app';
+// The name the Copy Checker saves a pulled email under (kept in step with
+// ai-checker.html), used to match checks saved before SourceRef existed
+export const checkName = (provider, d) => `${PROVIDERS[provider]?.name || provider}: ${d.name || d.subject || 'Email'}`.slice(0, 120);
+
+// Latest Copy Checker answer for each of the member's pulled emails
+async function lastChecks(userId, provider) {
+  const c = ctx();
+  const get = async formula => {
+    const url = `${c.base}/AI_Compliance_Checks?filterByFormula=${encodeURIComponent(formula)}&pageSize=100&sort%5B0%5D%5Bfield%5D=CheckDate&sort%5B0%5D%5Bdirection%5D=desc`;
+    const r = await atFetch(url, { headers: c.h });
+    if (!r.ok) return null;
+    return (await r.json()).records || [];
+  };
+  const name = PROVIDERS[provider].name;
+  const recs = (await get(`AND({UserID}='${esc(userId)}',OR(FIND('${esc(provider)}:',{SourceRef}&'')=1,FIND('${esc(name)}: ',{FileName}&'')=1))`))
+    ?? (await get(`AND({UserID}='${esc(userId)}',FIND('${esc(name)}: ',{FileName}&'')=1)`)) ?? [];
+  const byRef = new Map(), byName = new Map();
+  for (const r of recs) {
+    const f = r.fields || {};
+    let violations = [];
+    try { violations = JSON.parse(f.Analysis || '{}').violations || []; } catch {}
+    const call = sendCall(violations);
+    const v = { checkId: r.id, call: call.verdict, label: call.label, checkedAt: r.createdTime || f.CheckDate || null };
+    // Newest first, so the first one seen wins
+    if (f.SourceRef && !byRef.has(f.SourceRef)) byRef.set(f.SourceRef, v);
+    if (f.FileName && !byName.has(f.FileName)) byName.set(f.FileName, v);
+  }
+  return d => byRef.get(`${provider}:${d.id}`) || byName.get(checkName(provider, d)) || null;
+}
+
+async function draftsWithChecks(userId, provider, key) {
+  const drafts = (await PROVIDERS[provider].drafts(key)).sort(draftOrder);
+  let match = () => null;
+  try { match = await lastChecks(userId, provider); } catch (e) { console.warn('[connections] last checks:', e.message); }
+  return drafts.map(d => ({ ...d, checkName: checkName(provider, d), lastCheck: match(d) }));
+}
+
+// Daily: anything scheduled to send in the next 30 hours that has no Go
+const WATCH_HOURS = 30;
+async function sendWatch(res) {
+  const c = ctx();
+  const conns = [];
+  let offset = '';
+  do {
+    const r = await atFetch(`${c.base}/${TABLE}?pageSize=100${offset ? `&offset=${offset}` : ''}`, { headers: c.h });
+    if (!r.ok) return res.json({ success: true, members: 0, note: `Connections table not readable (${r.status})` });
+    const d = await r.json();
+    conns.push(...(d.records || []));
+    offset = d.offset || '';
+  } while (offset && conns.length < 1000);
+
+  const deadline = Date.now() + 50000;
+  const now = Date.now(), until = now + WATCH_HOURS * 3600e3;
+  const byUser = new Map();
+  for (const rec of conns) {
+    const f = rec.fields || {};
+    if (!f.UserID || !PROVIDERS[f.Provider]) continue;
+    if (!byUser.has(f.UserID)) byUser.set(f.UserID, []);
+    byUser.get(f.UserID).push(rec);
+  }
+  const report = { members: byUser.size, emailed: 0, skipped: 0, errors: 0 };
+  const queue = [...byUser.entries()];
+  const worker = async () => {
+    while (queue.length && Date.now() < deadline) {
+      const [userId, recs] = queue.shift();
+      try {
+        const due = [];
+        for (const rec of recs) {
+          const provider = rec.fields.Provider;
+          let key; try { key = openKey(rec.fields.KeyEnc); } catch { continue; }
+          const list = await draftsWithChecks(userId, provider, key).catch(() => []);
+          for (const d of list) {
+            const t = Date.parse(d.sendAt || '');
+            if (d.status !== 'scheduled' || !(t > now && t <= until)) continue;
+            if (d.lastCheck?.call === 'go') continue;
+            due.push({ ...d, provider: PROVIDERS[provider].name });
+          }
+        }
+        if (!due.length) { report.skipped++; continue; }
+        const who = await memberEmail(userId);
+        if (!who?.email) { report.skipped++; continue; }
+        const r = await sendEmail({ to: who.email, ...watchEmail(due, userId) });
+        if (r.sent) report.emailed++; else report.skipped++;
+      } catch (e) { report.errors++; console.warn('[send-watch]', e.message); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  report.unfinished = queue.length;
+  return res.json({ success: true, ...report });
+}
+
+function watchEmail(due, userId) {
+  const when = s => new Date(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+  const state = d => (!d.lastCheck ? 'Not checked yet' : `${d.lastCheck.label} when last checked`);
+  const rows = due.slice(0, 12).map(d => `<tr><td style="padding:8px 10px;border-bottom:1px solid #eee"><strong>${escHtml(d.name)}</strong><br><span style="color:#777;font-size:13px">${escHtml(d.provider)} · sends ${escHtml(when(d.sendAt))}</span></td><td style="padding:8px 10px;border-bottom:1px solid #eee;white-space:nowrap;color:${d.lastCheck ? '#b45309' : '#555'};font-weight:600">${escHtml(state(d))}</td></tr>`).join('');
+  const n = due.length;
+  return {
+    subject: `${n} email${n === 1 ? '' : 's'} sending soon without a Go from Sendwize`,
+    html: emailLayout({
+      heading: `${n === 1 ? 'An email is' : `${n} emails are`} about to send`,
+      bodyHtml: `<p style="margin:0 0 14px;color:#444;font-size:14px">These are scheduled in the next ${WATCH_HOURS} hours and haven't had a Go on the copy. Open the Copy Checker, choose <strong>Check an email before it sends</strong>, and check each one. It takes about a minute.</p><table style="width:100%;border-collapse:collapse;font-size:14px">${rows}</table>${n > 12 ? `<p style="color:#777;font-size:13px">And ${n - 12} more.</p>` : ''}`,
+      ctaText: 'Check them now', ctaUrl: `${APP_URL}/ai-checker.html?userId=${encodeURIComponent(userId)}&drafts=1`,
+      footnote: 'You get this because an email platform is connected to Sendwize. Not legal advice.',
+    }),
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -109,6 +234,10 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   const { action } = req.query;
   try {
+    if (action === 'send-watch') {
+      if (!(await requireInternal(req, res))) return;
+      return await sendWatch(res);
+    }
     const auth = await requireAuth(req, res);
     if (!auth) return;
     const userId = req.query.userId || req.body?.userId;
@@ -138,6 +267,17 @@ export default async function handler(req, res) {
       const out = await PROVIDERS[provider].contacts(key, listId);
       return res.json({ success: true, provider, ...out });
     }
+    if (req.method === 'GET' && action === 'drafts') {
+      const provider = providerOf(req.query.provider);
+      const key = await keyFor(userId, provider);
+      return res.json({ success: true, provider, name: PROVIDERS[provider].name, drafts: await draftsWithChecks(userId, provider, key) });
+    }
+    if (req.method === 'POST' && action === 'draft') {
+      if (!(await checkLimit(req, res, auth, 'esp_pull'))) return;
+      const provider = providerOf(req.body?.provider);
+      const email = await PROVIDERS[provider].draft(await keyFor(userId, provider), req.body?.id);
+      return res.json({ success: true, provider, name: PROVIDERS[provider].name, sourceRef: `${provider}:${email.id}`, checkName: checkName(provider, email), email });
+    }
     if (req.method === 'GET' && action === 'responses') {
       let conns = [];
       try { conns = await findAll(userId); } catch (e) { if (!e.setup) throw e; }
@@ -152,7 +292,7 @@ export default async function handler(req, res) {
       RESP_CACHE.set(ck, { at: Date.now(), body });
       return res.json(body);
     }
-    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns or responses.' });
+    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts or draft.' });
   } catch (e) {
     if (e.setup) return res.status(503).json({ error: e.message, code: 'setup_required' });
     if (e.userFacing) return res.status(e.status || 400).json({ error: e.message });

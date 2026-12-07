@@ -31,6 +31,10 @@
     {
       "path": "/api/third-parties?action=recheck",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/connections?action=send-watch",
+      "schedule": "0 7 * * *"
     }
   ],
   "functions": {
