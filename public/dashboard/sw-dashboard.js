@@ -1,5 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
-   SENDWIZE: sw-dashboard.js v1.6  (browser)
+   SENDWIZE: sw-dashboard.js v1.8  (browser)
+   v1.8: "Your risk" rows cut to one short line each; detail stays
+     behind Why? and See them.
    v1.6: tool bar tiles with each tool's name and what it's for, and a
      light that runs along the bar on load instead of one orange tile.
      Campaign defence moves to "Before you send"; Site sweep and
@@ -463,18 +465,16 @@
     var i = r.ico, c = r.cma, a = r.asa, rows = [];
     if (i.count) rows.push(row('ico', 'ICO', 'Data protection and marketing consent',
       i.mostLikely ? cu('s_ico', i.mostLikely, 'about') : range(i.low, i.high),
-      plural(i.count, 'finding') + '. Likely ' + range(i.low, i.high) + ', from similar published fines.', 'ICO', i.leadFixId));
+      plural(i.count, 'finding') + ' · likely ' + range(i.low, i.high) + '.', 'ICO', i.leadFixId));
     var cmaN = c.count + c.alsoAsa;
     if (cmaN) {
-      var cb = c.count ? plural(c.count, 'consumer law finding') + (c.alsoAsa ? ', plus ' + plural(c.alsoAsa, 'advertising finding') + ' on practices the CMA has fined for' : '') + '.'
-        : plural(c.alsoAsa, 'advertising finding') + ' on practices the CMA has fined for.';
-      cb += ' The CMA can now fine directly.';
-      if (c.fines) cb += ' Its published fines ' + (c.fines.sameIssue ? 'for these issues' : 'so far') + ' run ' + range(c.fines.low, c.fines.high) + (c.fines.cases.length ? ', most recently ' + caseLink(c.fines.cases[0]) : '') + '.';
+      var cb = plural(cmaN, 'finding');
+      if (c.fines) cb += ' · ' + (c.fines.sameIssue ? 'fines for these issues' : 'fines so far') + ' ' + range(c.fines.low, c.fines.high) + (c.fines.cases.length ? ' (' + caseLink(c.fines.cases[0]) + ')' : '');
+      cb += '.';
       rows.push(row('cma', 'CMA', 'Consumer law', c.max && c.max.amount ? 'Up to ' + gbpK(c.max.amount) : 'Up to 10% of turnover', cb, c.count ? 'CMA' : 'ASA', c.leadFixId));
     }
     if (a.count) {
-      var ab = plural(a.count, 'advertising finding') + '. An upheld ruling is published under your name and the ad has to come down. Repeat cases go to Trading Standards.';
-      if (a.example) ab += ' Recent ruling on the same issue: ' + caseLink(a.example) + '.';
+      var ab = plural(a.count, 'finding') + ' · an upheld ruling names you and the ad comes down' + (a.example ? ' (' + caseLink(a.example) + ')' : '') + '.';
       rows.push(row('asa', 'ASA', 'Advertising', 'No fines', ab, 'ASA', null));
     }
     // Business cost: what the findings could cost in sales and refunds, apart
@@ -486,9 +486,10 @@
     if (com && com.count && com.totalHigh) { var cm = Math.round((com.totalLow + com.totalHigh) / 2); parts.push(plural(com.count, 'list or partner issue') + ' ' + gbpK(cm)); total += cm; }
     var al = D.alreadyLost;
     if (parts.length || unpriced || (al && al.amount)) {
-      var bb = parts.length ? 'Apart from any fine: ' + parts.join(', ') + '.' : 'What these findings could cost in lost sales and refunds, apart from any fine.';
-      if (unpriced) bb += ' ' + plural(unpriced, 'advertising or consumer law finding') + ' not priced yet. <a class="sw-link" href="' + esc(link('/profile.html')) + '">Add your usual campaign budget and sales</a> to price ' + (unpriced === 1 ? 'it' : 'them') + '.';
-      if (al && al.amount) bb += ' Already lost: ' + gbpK(al.amount) + ' in list value to extra unsubscribes.';
+      var bb = parts.length ? parts.join(', ') : 'Not counting fines';
+      if (unpriced) bb += ' · ' + plural(unpriced, 'finding') + ' not priced. <a class="sw-link" href="' + esc(link('/profile.html')) + '">Add budget and sales</a>';
+      bb += '.';
+      if (al && al.amount) bb += ' Already lost ' + gbpK(al.amount) + ' to extra unsubscribes.';
       rows.push(row('biz', 'Business', 'Lost sales and refunds', total ? (unpriced ? 'At least ' : 'About ') + gbpK(total) : 'Not priced yet', bb, null, null));
     }
     if (!rows.length) return '<div class="sw-bd-n">£0</div><div class="sw-hs">Nothing open that the ICO, CMA or ASA acts on.</div>';
@@ -511,7 +512,7 @@
         (lv.next ? '<div class="sw-bd-bar"><i style="width:' + toNext + '%"></i></div><div class="sw-note">' + (lv.next[0] - v) + ' points to <b>' + esc(lv.next[1]) + '</b></div>' : '<div class="sw-note">Top level. Keep it there.</div>');
     return '<div class="sw-board">' +
       '<div class="sw-bd-col sw-bd-score">' + score + '</div>' +
-      (reg != null ? '<div class="sw-bd-col sw-bd-risk"><div class="sw-hl">Your risk</div>' + reg + '<div class="sw-note sw-rr-foot">Each figure is shown on its own and never added to the others. From published cases, not a prediction. ' + algoLink('How we work this out') + '</div></div>' :
+      (reg != null ? '<div class="sw-bd-col sw-bd-risk"><div class="sw-hl">Your risk</div>' + reg + '<div class="sw-note sw-rr-foot">Separate figures, never added together. Based on published cases. ' + algoLink('How we work this out') + '</div></div>' :
       '<div class="sw-bd-col"><div class="sw-hl">ICO fine risk</div><div class="sw-bd-n">' + (e.totalHigh && e.totalMostLikely ? cu('s_ico', e.totalMostLikely, 'about') : e.totalHigh ? range(e.totalLow, e.totalHigh) : '£0') + '</div>' +
         '<div class="sw-hs">' + (e.totalHigh ? 'Likely ' + range(e.totalLow, e.totalHigh) + ', from similar published fines. ' : 'Nothing open that the ICO fines for. ') +
         (other ? other + ' advertising or consumer law finding' + (other > 1 ? 's' : '') + ' on top. ' : '') +
