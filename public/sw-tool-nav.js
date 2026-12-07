@@ -11,6 +11,9 @@
      on the edge so it's obvious there's more. Campaign defence moves to
      "Before you send".
 
+   v1.2: Evidence vault joins the Regulator simulator under "If a
+     regulator asks" (was "Practice").
+
    Tool names match TOOL_GROUPS in dashboard/sw-dashboard.js and each
    page's own title; change all three together.
    ───────────────────────────────────────────────────────────── */
@@ -19,7 +22,7 @@
     ['Before you send', [['Copy checker', 'ai-checker.html'], ['Campaign defence', 'campaign-defence.html']]],
     ['Your list', [['List health', 'list-intelligence.html'], ['Audience read', 'audience-read.html']]],
     ['Website and suppliers', [['Site sweep', 'site-sweep.html'], ['Third parties', 'vendor-checker.html']]],
-    ['Practice', [['Regulator simulator', 'ico-simulator.html']]],
+    ['If a regulator asks', [['Evidence vault', 'evidence-vault.html'], ['Regulator simulator', 'ico-simulator.html']]],
   ];
   var ICON = { back: '<path d="M15 5l-7 7 7 7"/>' };
   var STAGING_DASHBOARD = 'https://new-mvp-v2.webflow.io/flow-templates/dashboard-templates/dashboard-template/dashboard-1-copy';

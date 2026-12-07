@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evidence vault | Sendwize</title>
+<link rel="icon" type="image/svg+xml" href="https://sendwize-backend.vercel.app/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --o:#EA7317;--od:#c85f0f;--ol:#fff4ec;--om:#fde8d4;
+  --bg:#F7F6F3;--w:#fff;--b:#ece9e3;--bm:#ddd9d0;
+  --t:#0f0f0d;--tm:#4a4740;--mu:#8a8680;
+  --r:#dc2626;--rb:#fef2f2;--g:#16a34a;--gb:#f0fdf4;--y:#b45309;--yb:#fffbeb;
+  --ico:#1d4ed8;--icob:#eff6ff;--asa:#7c3aed;--asab:#f5f3ff;--cma:#0f766e;--cmab:#f0fdfa;
+  --rad:10px;--rad-lg:16px;--sh:0 1px 4px rgba(0,0,0,.07);
+}
+body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:var(--t);min-height:100vh;line-height:1.55}
+.sw-ph-header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--w);border-bottom:1px solid var(--b);position:sticky;top:0;z-index:100}
+.sw-ph-header a{text-decoration:none}.sw-ph-logo{height:28px;display:block}
+.sw-ph-nav{display:flex;align-items:center;gap:22px}.sw-ph-nav a{color:var(--tm);font-size:14px;font-weight:500}.sw-ph-nav a:hover{color:var(--t)}
+.sw-ph-footer{border-top:1px solid var(--b);padding:20px 24px;margin-top:40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.sw-ph-footer-logo{height:20px;display:block;opacity:.7}
+.sw-ph-footer-links{display:flex;gap:16px;flex-wrap:wrap;font-size:12px}.sw-ph-footer-links a{color:var(--mu);text-decoration:none}
+.page{max-width:880px;margin:0 auto;padding:36px 20px 80px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--o)}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:6px 0 8px}
+.lede{font-size:15px;color:var(--tm);max-width:640px}
+.card{background:var(--w);border:1px solid var(--b);border-radius:var(--rad-lg);padding:22px;margin-top:18px;box-shadow:var(--sh)}
+.hero{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.stats{display:flex;gap:26px;flex-wrap:wrap}
+.stat b{display:block;font-size:28px;line-height:1.1;letter-spacing:-.02em}
+.stat span{font-size:12.5px;color:var(--mu)}
+.btn{padding:11px 18px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;border:none;display:inline-flex;align-items:center;gap:8px;text-decoration:none;transition:background .15s,border-color .15s,color .15s}
+.btn-o{background:var(--o);color:#fff}.btn-o:hover{background:var(--od)}
+.btn-w{background:var(--w);color:var(--t);border:1px solid var(--bm)}.btn-w:hover{border-color:var(--o);color:var(--o)}
+.btn:disabled{opacity:.55;cursor:wait}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:26px}
+.chip{border:1px solid var(--bm);background:var(--w);border-radius:999px;padding:6px 13px;font:600 13px 'DM Sans',sans-serif;color:var(--tm);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--t);border-color:var(--t);color:#fff}
+.filters select{font:500 13px 'DM Sans',sans-serif;padding:6px 10px;border:1px solid var(--bm);border-radius:999px;background:var(--w);color:var(--tm)}
+.fl{margin-left:auto;font-size:12.5px;color:var(--mu)}
+.sec{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:28px 0 10px}
+.month{font-size:13px;font-weight:700;color:var(--tm);margin:22px 0 8px}
+.tl{background:var(--w);border:1px solid var(--b);border-radius:var(--rad-lg);overflow:hidden}
+.e{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:14px 18px;border-top:1px solid var(--b)}
+.e:first-child{border-top:none}
+.e-d{font-size:12.5px;color:var(--mu);line-height:1.35}
+.e-d b{display:block;color:var(--t);font-size:13.5px}
+.e-t{font-weight:600;font-size:14.5px}
+.e-x{font-size:13.5px;color:var(--tm);margin-top:2px}
+.e-m{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:7px}
+.tag{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:#f2f1ee;color:var(--tm)}
+.tag.ICO{background:var(--icob);color:var(--ico)}.tag.ASA{background:var(--asab);color:var(--asa)}.tag.CMA{background:var(--cmab);color:var(--cma)}
+.fp{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mu)}
+.e-m a{font-size:12.5px;color:var(--o);font-weight:600;text-decoration:none;margin-left:auto}
+.gap{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--b)}
+.gap:first-of-type{border-top:none}
+.st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:5px;white-space:nowrap}
+.st.missing{background:var(--rb);color:var(--r)}.st.partial{background:var(--yb);color:var(--y)}
+.gap-n{font-weight:600;font-size:14px}.gap-d{font-size:13px;color:var(--tm)}
+.gap a{font-size:13px;font-weight:600;color:var(--o);text-decoration:none;white-space:nowrap}
+.empty{padding:34px 22px;text-align:center;color:var(--tm)}
+.empty b{display:block;color:var(--t);font-size:16px;margin-bottom:4px}
+.verify{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.verify input{flex:1;min-width:220px;font:13px ui-monospace,Menlo,monospace;padding:10px 12px;border:1px solid var(--bm);border-radius:9px}
+.vres{font-size:13.5px;margin-top:10px;padding:10px 12px;border-radius:9px}
+.vres.ok{background:var(--gb);color:#14532d}.vres.no{background:var(--rb);color:#7f1d1d}
+.note{font-size:12.5px;color:var(--mu);margin-top:10px}
+.err{color:var(--r);font-size:14px;margin-top:14px}
+.ld{padding:50px 24px;text-align:center;color:var(--mu)}.spin{width:24px;height:24px;border:2px solid var(--b);border-top-color:var(--o);border-radius:50%;animation:sp .7s linear infinite;margin:0 auto 12px}@keyframes sp{to{transform:rotate(360deg)}}
+.more{display:block;margin:14px auto 0}
+@media(max-width:640px){
+  h1{font-size:25px}.page{padding:26px 14px 60px}
+  .e{grid-template-columns:1fr;gap:4px;padding:13px 14px}.e-d b{display:inline;margin-right:6px}
+  .gap{grid-template-columns:1fr}.fl{margin-left:0;width:100%}
+  .sw-ph-header{flex-direction:column;gap:10px;align-items:flex-start}
+  .acts .btn{flex:1;justify-content:center}
+}
+
+/* ── The printed defence pack ─────────────────────────────── */
+#pack{display:none}
+@media print{
+  @page{size:A4;margin:16mm 14mm}
+  body{background:#fff}
+  body>*:not(#pack){display:none!important}
+  #pack{display:block;font-size:10.5pt;color:#111}
+  .pk-cover{min-height:245mm;display:flex;flex-direction:column;page-break-after:always}
+  .pk-cover img{height:26px;align-self:flex-start}
+  .pk-cover h1{font-size:28pt;margin:70mm 0 4mm}
+  .pk-cover .who{font-size:15pt;color:#333}
+  .pk-cover dl{margin-top:14mm;display:grid;grid-template-columns:45mm 1fr;gap:3mm 6mm;font-size:10.5pt}
+  .pk-cover dt{color:#666}.pk-cover dd{font-weight:600}
+  .pk-code{font:10pt ui-monospace,Menlo,monospace}
+  .pk-cover .foot{margin-top:auto;font-size:8.5pt;color:#666;line-height:1.5}
+  .pk h2{font-size:14pt;margin:0 0 3mm;color:#111}
+  .pk p{margin-bottom:3mm;line-height:1.5}
+  .pk table{width:100%;border-collapse:collapse;margin-bottom:6mm}
+  .pk th{text-align:left;font-size:8.5pt;text-transform:uppercase;letter-spacing:.05em;color:#555;border-bottom:1.5pt solid #111;padding:2mm 2mm 1.5mm}
+  .pk td{border-bottom:.5pt solid #ccc;padding:2mm;vertical-align:top}
+  .pk tr{page-break-inside:avoid}
+  .pk .sm{font-size:8.5pt;color:#555}
+  .pk .mono{font:7.5pt ui-monospace,Menlo,monospace;color:#666;word-break:break-all}
+  .pk-sum{page-break-after:always}
+  .pk-reg{page-break-before:always}
+}
+</style>
+</head>
+<body>
+<header class="sw-ph-header">
+  <a href="https://new-mvp-v2.webflow.io/"><img class="sw-ph-logo" src="https://sendwize-backend.vercel.app/logo.png" alt="Sendwize"></a>
+  <nav class="sw-ph-nav">
+    <a href="https://new-mvp-v2.webflow.io/">Home</a>
+    <a id="dash" href="https://new-mvp-v2.webflow.io/flow-templates/dashboard-templates/dashboard-template/dashboard-1-copy">Dashboard</a>
+  </nav>
+</header>
+
+<main class="page">
+  <div class="eyebrow">If a regulator asks</div>
+  <h1>Evidence vault</h1>
+  <p class="lede">Every check, confirmation, sign-off and fix you've made in Sendwize, dated and kept in one place. If the ICO, ASA or CMA gets in touch, export a defence pack in one click.</p>
+
+  <div class="card hero" id="hero" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button class="btn btn-o" id="exportPack" type="button">Export defence pack</button>
+      <button class="btn btn-w" id="exportCsv" type="button">Download CSV</button>
+    </div>
+  </div>
+
+  <div class="filters" id="filters" hidden role="group" aria-label="Filter the vault">
+    <button class="chip" type="button" data-reg="" aria-pressed="true">Everything</button>
+    <button class="chip" type="button" data-reg="ICO" aria-pressed="false">ICO: data and consent</button>
+    <button class="chip" type="button" data-reg="ASA" aria-pressed="false">ASA: ads and claims</button>
+    <button class="chip" type="button" data-reg="CMA" aria-pressed="false">CMA: consumer law</button>
+    <select id="since" aria-label="Period">
+      <option value="">All time</option>
+      <option value="90">Last 3 months</option>
+      <option value="365">Last 12 months</option>
+      <option value="730">Last 2 years</option>
+    </select>
+    <span class="fl" id="fl"></span>
+  </div>
+
+  <div class="err" id="err" role="alert"></div>
+  <div id="app"><div class="ld"><div class="spin"></div>Opening your vault…</div></div>
+
+  <div id="gapsWrap" hidden>
+    <div class="sec">What a regulator would ask for that isn't here yet</div>
+    <div class="card" id="gaps" style="margin-top:0"></div>
+  </div>
+
+  <div class="sec">Check an exported pack</div>
+  <div class="card" style="margin-top:0">
+    <div style="font-size:14px">Every pack has a code on its cover. Paste it here to confirm the pack still matches Sendwize's records and nothing in it has been changed since it was exported.</div>
+    <form class="verify" id="verifyForm">
+      <input id="code" placeholder="SWV1.0.1765000000.ALL.0f3a…" autocomplete="off" spellcheck="false" aria-label="Pack code">
+      <button class="btn btn-w" type="submit">Check pack</button>
+    </form>
+    <div id="vres" aria-live="polite"></div>
+  </div>
+  <p class="note">The vault is built from the records your tools already save. It doesn't change them, and "we accept the risk" decisions are left out because they aren't evidence of anything. This is a record of what you did, not legal advice.</p>
+</main>
+
+<div id="pack" aria-hidden="true"></div>
+
+<footer class="sw-ph-footer">
+  <img class="sw-ph-footer-logo" src="https://sendwize-backend.vercel.app/logo.png" alt="Sendwize">
+  <div class="sw-ph-footer-links">
+    <a href="https://new-mvp-v2.webflow.io/marketing-templates/marketing-template-1/privacy-policy">Privacy Policy</a>
+    <a href="https://new-mvp-v2.webflow.io/marketing-templates/marketing-template-1/terms-of-use">Terms of Service</a>
+  </div>
+</footer>
+
+<script src="https://sendwize-backend.vercel.app/sw-auth.js"></script>
+<script src="https://sendwize-backend.vercel.app/sw-tool-nav.js" defer></script>
+<script>
+(function () {
+  var API = 'https://sendwize-backend.vercel.app/api/vault';
+  var swFetch = window.swFetch || function (u, o) { return fetch(u, o); };
+  var $ = function (id) { return document.getElementById(id); };
+  var U = new URLSearchParams(location.search).get('userId');
+  var REG = '', SINCE = '', ENTRIES = [], SHOWN = 60;
+  var REG_NAME = { ICO: 'ICO (data protection and electronic marketing)', ASA: 'ASA (advertising claims)', CMA: 'CMA (consumer protection)' };
+  if (window.SW && SW.dashboard) $('dash').href = SW.dashboard;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function day(s) { return new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function time(s) { return new Date(s).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function stamp(s) { return new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function withUser(path) { return path + (U ? (path.indexOf('?') < 0 ? '?' : '&') + 'userId=' + encodeURIComponent(U) : ''); }
+  function query(action) {
+    var q = 'action=' + action + '&userId=' + encodeURIComponent(U);
+    if (REG) q += '&reg=' + REG;
+    if (SINCE) q += '&from=' + new Date(Date.now() - SINCE * 86400000).toISOString().slice(0, 10);
+    return API + '?' + q;
+  }
+  async function call(url) {
+    var r = await swFetch(url), j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + '). Please try again.');
+    return j;
+  }
+
+  if (!U) { $('app').innerHTML = '<div class="card empty"><b>Open the vault from your dashboard</b>So we know whose records to show.</div>'; return; }
+
+  // ── Timeline ──
+  function load() {
+    $('err').textContent = '';
+    $('app').innerHTML = '<div class="ld"><div class="spin"></div>Opening your vault…</div>';
+    call(query('list')).then(function (d) {
+      ENTRIES = d.entries || []; SHOWN = 60;
+      renderStats(d.summary); render();
+    }).catch(function (e) { $('app').innerHTML = ''; $('err').textContent = e.message; });
+  }
+
+  function renderStats(s) {
+    $('hero').hidden = false; $('filters').hidden = false;
+    $('stats').innerHTML =
+      '<div class="stat"><b>' + s.total.toLocaleString('en-GB') + '</b><span>record' + (s.total === 1 ? '' : 's') + ' in the vault</span></div>' +
+      ['ICO', 'ASA', 'CMA'].map(function (r) { return '<div class="stat"><b>' + (s.byReg[r] || 0).toLocaleString('en-GB') + '</b><span>for the ' + r + '</span></div>'; }).join('') +
+      (s.first ? '<div class="stat"><b>' + esc(new Date(s.first).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })) + '</b><span>first record</span></div>' : '');
+    $('fl').textContent = s.total ? 'Newest first' : '';
+    $('exportPack').disabled = $('exportCsv').disabled = !s.total;
+  }
+
+  function render() {
+    if (!ENTRIES.length) {
+      $('app').innerHTML = '<div class="card empty"><b>' + (REG || SINCE ? 'Nothing for this filter yet' : 'Your vault is empty for now') + '</b>' +
+        'Run the <a href="' + esc(withUser('/ai-checker.html')) + '">Copy checker</a>, check a list in <a href="' + esc(withUser('/list-intelligence.html')) + '">List health</a> or sweep your site, and every result lands here with its date.</div>';
+      return;
+    }
+    var html = '', month = '';
+    ENTRIES.slice(0, SHOWN).forEach(function (e, i) {
+      var m = new Date(e.at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      if (m !== month) { html += (month ? '</div>' : '') + '<div class="month">' + esc(m) + '</div><div class="tl">'; month = m; }
+      html += '<div class="e"><div class="e-d"><b>' + esc(new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</b>' + (e.dateOnly ? '' : esc(time(e.at))) + '</div><div>' +
+        '<div class="e-t">' + esc(e.title) + '</div><div class="e-x">' + esc(e.detail) + '</div>' +
+        '<div class="e-m"><span class="tag">' + esc(e.kindLabel) + '</span>' + e.regs.map(function (r) { return '<span class="tag ' + r + '">' + r + '</span>'; }).join('') +
+        '<span class="fp" title="Fingerprint of this record (SHA-256)">#' + esc(e.fp.slice(0, 10)) + '</span>' +
+        (e.tool ? '<a href="' + esc(withUser('/' + e.tool)) + '">Open</a>' : '') + '</div></div></div>';
+    });
+    html += '</div>';
+    if (ENTRIES.length > SHOWN) html += '<button class="btn btn-w more" id="more" type="button">Show ' + Math.min(60, ENTRIES.length - SHOWN) + ' more of ' + (ENTRIES.length - SHOWN) + '</button>';
+    $('app').innerHTML = html;
+    var more = $('more'); if (more) more.onclick = function () { SHOWN += 60; render(); };
+  }
+
+  // ── Gaps from the Regulator simulator checklist ──
+  call(API + '?action=gaps&userId=' + encodeURIComponent(U)).then(function (d) {
+    if (!d.gaps || !d.gaps.length) return;
+    $('gapsWrap').hidden = false;
+    $('gaps').innerHTML = '<div style="font-size:13.5px;color:var(--tm);margin-bottom:8px">' + d.ready + ' of ' + d.total + ' records a regulator usually asks for are ready. Close these and they appear in the vault.</div>' +
+      d.gaps.map(function (g) {
+        return '<div class="gap"><span class="st ' + g.status + '">' + (g.status === 'missing' ? 'Missing' : 'Partly there') + '</span><div><div class="gap-n">' + esc(g.name) + '</div><div class="gap-d">' + esc(g.detail) + '</div></div>' +
+          (g.tool ? '<a href="' + esc(withUser('/' + g.tool)) + '">' + esc(g.toolName) + ' →</a>' : '') + '</div>';
+      }).join('');
+  }).catch(function () {});
+
+  // ── Filters ──
+  $('filters').addEventListener('click', function (ev) {
+    var b = ev.target.closest('.chip'); if (!b) return;
+    REG = b.getAttribute('data-reg');
+    [].forEach.call(document.querySelectorAll('.chip'), function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+    load();
+  });
+  $('since').addEventListener('change', function () { SINCE = this.value ? Number(this.value) : ''; load(); });
+
+  // ── Defence pack (print to PDF) ──
+  function packHtml(p) {
+    var who = p.company || 'Your business';
+    var scope = (p.filters.reg ? REG_NAME[p.filters.reg] : 'ICO, ASA and CMA') + (p.filters.from ? ', from ' + day(p.filters.from) : ', all records');
+    var h = '<section class="pk-cover"><img src="https://sendwize-backend.vercel.app/logo.png" alt="Sendwize">' +
+      '<h1>Marketing compliance record</h1><div class="who">' + esc(who) + '</div>' +
+      '<dl><dt>Exported</dt><dd>' + esc(stamp(p.generatedAt)) + '</dd><dt>Covers</dt><dd>' + esc(scope) + '</dd>' +
+      '<dt>Records</dt><dd>' + p.summary.total + (p.summary.first ? ', ' + esc(day(p.summary.first)) + ' to ' + esc(day(p.summary.last)) : '') + '</dd>' +
+      '<dt>Pack code</dt><dd class="pk-code">' + esc(p.code) + '</dd></dl>' +
+      '<div class="foot">This pack lists the checks, confirmations, approvals and fixes recorded in Sendwize for ' + esc(who) + '. Each record was saved automatically when the action happened. Each record has a SHA-256 fingerprint, and the pack code fingerprints the whole pack: entering the code in Sendwize\'s evidence vault confirms whether these records are unchanged since export. Not legal advice.</div></section>';
+
+    h += '<section class="pk pk-sum"><h2>What this pack contains</h2><p>' + p.summary.total + ' records, newest first within each regulator section. A record can appear under more than one regulator.</p>' +
+      '<table><thead><tr><th>Type of record</th><th>Count</th></tr></thead><tbody>' +
+      p.summary.byKind.map(function (k) { return '<tr><td>' + esc(k.label) + '</td><td>' + k.count + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<table><thead><tr><th>Regulator</th><th>Records</th></tr></thead><tbody>' +
+      ['ICO', 'ASA', 'CMA'].filter(function (r) { return !p.filters.reg || p.filters.reg === r; }).map(function (r) { return '<tr><td>' + esc(REG_NAME[r]) + '</td><td>' + (p.summary.byReg[r] || 0) + '</td></tr>'; }).join('') +
+      '</tbody></table><p class="sm">Pack fingerprint (SHA-256 of every record fingerprint, in order): <span class="mono">' + esc(p.hash) + '</span></p></section>';
+
+    ['ICO', 'ASA', 'CMA'].filter(function (r) { return !p.filters.reg || p.filters.reg === r; }).forEach(function (r, i) {
+      var rows = p.entries.filter(function (e) { return e.regs.indexOf(r) >= 0; });
+      if (!rows.length) return;
+      h += '<section class="pk' + (i ? ' pk-reg' : '') + '"><h2>' + esc(REG_NAME[r]) + '</h2><table><thead><tr><th style="width:24mm">Date</th><th>Record</th><th style="width:30mm">Fingerprint</th></tr></thead><tbody>' +
+        rows.map(function (e) {
+          return '<tr><td>' + esc(day(e.at)) + (e.dateOnly ? '' : '<div class="sm">' + esc(time(e.at)) + '</div>') + '</td><td><b>' + esc(e.title) + '</b><div>' + esc(e.detail) + '</div><div class="sm">' + esc(e.kindLabel) + '</div></td><td class="mono">' + esc(e.fp.slice(0, 24)) + '</td></tr>';
+        }).join('') + '</tbody></table></section>';
+    });
+    // Records with no regulator (e.g. commercial fixes) only show in the "Everything" pack
+    if (!p.filters.reg) {
+      var other = p.entries.filter(function (e) { return !e.regs.length; });
+      if (other.length) h += '<section class="pk pk-reg"><h2>Other records</h2><table><tbody>' + other.map(function (e) { return '<tr><td style="width:24mm">' + esc(day(e.at)) + '</td><td><b>' + esc(e.title) + '</b><div>' + esc(e.detail) + '</div></td><td class="mono" style="width:30mm">' + esc(e.fp.slice(0, 24)) + '</td></tr>'; }).join('') + '</tbody></table></section>';
+    }
+    return h;
+  }
+
+  $('exportPack').addEventListener('click', function () {
+    var b = this; b.disabled = true; var label = b.textContent; b.textContent = 'Building pack…';
+    call(query('pack')).then(function (p) {
+      $('pack').innerHTML = packHtml(p);
+      $('code').value = p.code;
+      var title = document.title; document.title = 'Sendwize defence pack ' + p.generatedAt.slice(0, 10);
+      setTimeout(function () { window.print(); document.title = title; }, 150);
+    }).catch(function (e) { $('err').textContent = e.message; })
+      .finally(function () { b.disabled = false; b.textContent = label; });
+  });
+
+  $('exportCsv').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    swFetch(query('csv')).then(function (r) { if (!r.ok) throw new Error('The CSV could not be built. Please try again.'); return r.blob(); })
+      .then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = 'sendwize-evidence-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      }).catch(function (e) { $('err').textContent = e.message; })
+      .finally(function () { b.disabled = false; });
+  });
+
+  // ── Verify a pack code ──
+  $('verifyForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var code = $('code').value.trim(); if (!code) return;
+    $('vres').innerHTML = '<div class="note">Checking…</div>';
+    call(API + '?action=verify&userId=' + encodeURIComponent(U) + '&code=' + encodeURIComponent(code)).then(function (d) {
+      $('vres').innerHTML = '<div class="vres ' + (d.match ? 'ok' : 'no') + '">' + esc(d.message) + ' Exported ' + esc(stamp(d.generatedAt)) + '.</div>';
+    }).catch(function (e) { $('vres').innerHTML = '<div class="vres no">' + esc(e.message) + '</div>'; });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

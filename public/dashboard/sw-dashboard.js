@@ -65,7 +65,8 @@
       { k: 'sweep',     l: 'Site sweep',          u: '/site-sweep.html',        d: 'Checks your site, then watches it every day', s: 'Checked, then watched daily' },
       { k: 'vendor',    l: 'Third parties',       u: '/vendor-checker.html',    d: 'Suppliers who handle your data', s: 'Suppliers with your data' },
     ] },
-    { l: 'Practice', tools: [
+    { l: 'If a regulator asks', tools: [
+      { k: 'vault',     l: 'Evidence vault',      u: '/evidence-vault.html',    d: 'Every check, sign-off and fix, dated, ready to export', s: 'Your defence pack' },
       { k: 'simulator', l: 'Regulator simulator', u: '/ico-simulator.html',     d: 'Rehearse an ICO, ASA or CMA investigation', s: 'Rehearse an investigation' },
     ] },
   ];
