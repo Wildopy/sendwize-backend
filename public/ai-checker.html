@@ -265,6 +265,7 @@
     .ps-num b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     .ps-num span { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 2px; }
     .ps-num.save b { color: #15803d; }
+    .ps-nums.one { grid-template-columns: 1fr; max-width: 420px; }
     .ps-part { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
     .ps-part .call-label { flex-shrink: 0; align-self: flex-start; min-width: 84px; text-align: center; }
     .ps-part .call-label.none { color: var(--muted); }
@@ -1097,11 +1098,10 @@
 
     var h = '<div class="ps"><div class="ps-head"><span class="call-label ' + (known.length ? worst : 'fix_first') + '">' + (known.length ? CALL_NAMES[worst] : 'Not checked') + '</span><span class="call-scope">Whole send</span></div>';
     h += '<p class="ps-h">' + escH(head) + '</p>';
-    // The two numbers: risk on this list, and what dead weight costs
+    // What dead weight on the list costs each month. The £ risk stays on the dashboard.
     var nums = '';
-    if (a.checked && a.exposure) nums += '<div class="ps-num"><b>' + gbp(a.exposure.likely) + '</b><span>Potential ICO exposure from this list' + (a.exposure.low != null && a.exposure.high != null ? ', likely ' + gbp(a.exposure.low) + '&ndash;' + gbp(a.exposure.high) : '') + '. From similar published fines, not a prediction.</span></div>';
     if (a.checked && a.savings && a.savings.contacts) nums += '<div class="ps-num save"><b>' + gbp(a.savings.monthly) + ' a month</b><span>Saved by dropping ' + Number(a.savings.contacts).toLocaleString('en-GB') + ' contacts who never engage or whose consent has run out.</span></div>';
-    if (nums) h += '<div class="ps-nums">' + nums + '</div>';
+    if (nums) h += '<div class="ps-nums one">' + nums + '</div>';
 
     var badge = function(c) { return '<span class="call-label ' + (c || 'none') + '">' + (c ? CALL_NAMES[c] : 'Not checked') + '</span>'; };
     h += '<div class="ps-part">' + badge(lastCopyCall) + '<div><b>The words</b><span class="m">' + (lastCopyCall ? 'Details below.' : 'Running&hellip;') + '</span></div></div>';
