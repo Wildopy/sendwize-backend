@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
    SENDWIZE: sw-dashboard.js v1.8  (browser)
-   v1.8: "Your risk" rows cut to one short line each; detail stays
-     behind Why? and See them.
+   v1.8: "Your risk" rows cut to one short line each and shown as a
+     2x2 grid of tiles; detail stays behind Why? and See them.
    v1.6: tool bar tiles with each tool's name and what it's for, and a
      light that runs along the bar on load instead of one orange tile.
      Campaign defence moves to "Before you send"; Site sweep and
@@ -459,11 +459,12 @@
     var r = e.regulators;
     if (!r) return null;
     function row(cls, k, what, fig, body, flt, id) {
-      return '<div class="sw-rr ' + cls + '"><div class="sw-rr-h"><div><span class="sw-rr-k">' + k + '</span><span class="sw-rr-w">' + what + '</span></div><div class="sw-rr-n">' + fig + '</div></div>' +
-        '<div class="sw-rr-s">' + body + (flt ? ' <button class="sw-link" data-act="reg-flt" data-f="' + flt + '">See them</button>' : '') + (id ? ' <button class="sw-link" data-act="why" data-id="' + esc(id) + '">Why?</button>' : '') + '</div></div>';
+      var acts = (flt ? '<button class="sw-link" data-act="reg-flt" data-f="' + flt + '">See them</button>' : '') + (id ? '<button class="sw-link" data-act="why" data-id="' + esc(id) + '">Why?</button>' : '');
+      return '<div class="sw-rr ' + cls + '"><div class="sw-rr-h"><span class="sw-rr-k">' + k + '</span><span class="sw-rr-w">' + what + '</span></div>' +
+        '<div class="sw-rr-n">' + fig + '</div><div class="sw-rr-s">' + body + '</div>' + (acts ? '<div class="sw-rr-a">' + acts + '</div>' : '') + '</div>';
     }
     var i = r.ico, c = r.cma, a = r.asa, rows = [];
-    if (i.count) rows.push(row('ico', 'ICO', 'Data protection and marketing consent',
+    if (i.count) rows.push(row('ico', 'ICO', 'Data and consent',
       i.mostLikely ? cu('s_ico', i.mostLikely, 'about') : range(i.low, i.high),
       plural(i.count, 'finding') + ' · likely ' + range(i.low, i.high) + '.', 'ICO', i.leadFixId));
     var cmaN = c.count + c.alsoAsa;
@@ -490,10 +491,10 @@
       if (unpriced) bb += ' · ' + plural(unpriced, 'finding') + ' not priced. <a class="sw-link" href="' + esc(link('/profile.html')) + '">Add budget and sales</a>';
       bb += '.';
       if (al && al.amount) bb += ' Already lost ' + gbpK(al.amount) + ' to extra unsubscribes.';
-      rows.push(row('biz', 'Business', 'Lost sales and refunds', total ? (unpriced ? 'At least ' : 'About ') + gbpK(total) : 'Not priced yet', bb, null, null));
+      rows.push(row('biz', 'Business', 'Lost sales', total ? (unpriced ? 'At least ' : 'About ') + gbpK(total) : 'Not priced yet', bb, null, null));
     }
     if (!rows.length) return '<div class="sw-bd-n">£0</div><div class="sw-hs">Nothing open that the ICO, CMA or ASA acts on.</div>';
-    return rows.join('');
+    return '<div class="sw-rr-grid">' + rows.join('') + '</div>';
   }
 
   // The scoreboard: score, risk by regulator and risk cleared, side by side at the top
