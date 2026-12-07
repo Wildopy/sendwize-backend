@@ -1006,7 +1006,14 @@ export default async function handler(req, res) {
 
     if (!claudeHttpRes.ok) {
       console.error('Claude API error:', claudeHttpRes.status, JSON.stringify(message));
-      return res.status(500).json({ error: 'Claude API error', details: message });
+      // Say why in plain words, so the member (and support) can tell a spent
+      // credit balance or a busy service from a fault in Sendwize
+      const why = String(message?.error?.message || '').slice(0, 200);
+      const status = claudeHttpRes.status;
+      const plain = status === 429 || status === 529 ? 'The AI service is busy. Please try again in a minute.'
+        : /credit balance|billing|spend limit|usage limit/i.test(why) ? 'The AI service has reached its spending limit. Please contact support.'
+        : `The AI check failed (${status}${why ? `: ${why}` : ''}). Please try again, or contact support if it keeps happening.`;
+      return res.status(500).json({ error: plain, code: 'claude_error', status, details: message });
     }
 
     let aiAnalysis = null;

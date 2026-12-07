@@ -1,5 +1,7 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — connections.js v1.0 (Nov 2026)
+// SENDWIZE — connections.js v1.1 (Dec 2026)
+// v1.1: drafts-all (every platform in one list), list names on draft,
+//       presend (the list and linked pages, with one call for the send)
 // Connect Klaviyo or Mailchimp with a read-only API key (HubSpot with a
 // private app token), then pull
 // contacts (List health), campaign results (Audience read) and how
@@ -18,7 +20,14 @@
 //   GET  ?action=drafts     provider             → emails not sent yet (drafts and
 //                                                  scheduled), each with its last
 //                                                  Copy Checker answer, if any
+//   GET  ?action=drafts-all                      → the same, from every connected platform
 //   POST ?action=draft      { provider, id }     → one email as text for the Copy Checker
+//                                                  (with its list's name where it can be found)
+//   POST ?action=presend    { listName, links, copy, copyCall }
+//                                                → who it goes to (the list's latest List
+//                                                  health check) and the linked landing
+//                                                  pages (page scan), plus one call for the
+//                                                  send. Logic in _presend.js
 //   GET  ?action=send-watch (cron)               → emails each member has scheduled
 //                                                  in the next 30 hours without a Go
 //                                                  get one reminder email per member
@@ -41,6 +50,8 @@ import { checkLimit } from './_limits.js';
 import { PROVIDERS, sealKey, openKey, maskKey, responseSummary, draftOrder } from './_esp.js';
 import { sendCall } from './_send-call.js';
 import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
+import { scanCampaignPages } from './_page-scan.js';
+import { PRESEND_VERSION, pickLandingLinks, audienceSummary, pagesSummary, presendCall, sameListName } from './_presend.js';
 
 const TABLE = 'Connections';
 const esc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -155,6 +166,17 @@ async function draftsWithChecks(userId, provider, key) {
   let match = () => null;
   try { match = await lastChecks(userId, provider); } catch (e) { console.warn('[connections] last checks:', e.message); }
   return drafts.map(d => ({ ...d, checkName: checkName(provider, d), lastCheck: match(d) }));
+}
+
+// The list's latest List health check, matched by name (any case)
+async function presendAudience(userId, listName) {
+  if (!listName) return audienceSummary(null, { listName });
+  const c = ctx();
+  const url = `${c.base}/List_Intelligence_Checks?filterByFormula=${encodeURIComponent(`AND({UserID}='${esc(userId)}',LOWER(TRIM({ListName}))='${esc(listName.toLowerCase())}')`)}&maxRecords=1&sort%5B0%5D%5Bfield%5D=CheckDate&sort%5B0%5D%5Bdirection%5D=desc`;
+  const r = await atFetch(url, { headers: c.h });
+  if (!r.ok) { console.warn('[presend] list check lookup', r.status); return audienceSummary(null, { listName }); }
+  const rec = ((await r.json()).records || []).find(x => sameListName(x.fields?.ListName, listName));
+  return audienceSummary(rec ? rec.fields : null, { listName });
 }
 
 // Daily: anything scheduled to send in the next 30 hours that has no Go
@@ -272,11 +294,49 @@ export default async function handler(req, res) {
       const key = await keyFor(userId, provider);
       return res.json({ success: true, provider, name: PROVIDERS[provider].name, drafts: await draftsWithChecks(userId, provider, key) });
     }
+    // Every connected platform's unsent emails in one list, soonest first
+    if (req.method === 'GET' && action === 'drafts-all') {
+      let conns = [];
+      try { conns = await findAll(userId); } catch (e) { if (!e.setup) throw e; return res.json({ success: true, setupRequired: true, drafts: [], errors: [] }); }
+      const errors = [];
+      const lists = await Promise.all(conns.filter(r => PROVIDERS[r.fields.Provider]).map(async r => {
+        const provider = r.fields.Provider;
+        try {
+          const key = await keyFor(userId, provider);
+          return (await draftsWithChecks(userId, provider, key)).map(d => ({ ...d, provider, providerName: PROVIDERS[provider].name }));
+        } catch (e) { errors.push({ provider, name: PROVIDERS[provider].name, error: e.userFacing ? e.message : `Couldn't read ${PROVIDERS[provider].name} just now.` }); return []; }
+      }));
+      return res.json({ success: true, connections: conns.map(view), drafts: lists.flat().sort(draftOrder), errors });
+    }
     if (req.method === 'POST' && action === 'draft') {
       if (!(await checkLimit(req, res, auth, 'esp_pull'))) return;
       const provider = providerOf(req.body?.provider);
-      const email = await PROVIDERS[provider].draft(await keyFor(userId, provider), req.body?.id);
+      const key = await keyFor(userId, provider);
+      const email = await PROVIDERS[provider].draft(key, req.body?.id);
+      // Klaviyo and HubSpot give list ids, not names: look the names up so
+      // the pre-send check can find the list's List health check
+      if (!email.list && email.listIds?.length && PROVIDERS[provider].lists) {
+        try {
+          const all = await PROVIDERS[provider].lists(key);
+          const names = email.listIds.map(id => all.find(l => String(l.id) === String(id))?.name).filter(Boolean);
+          if (names.length) { email.list = names[0]; email.lists = names; }
+        } catch (e) { console.warn('[connections] list names:', e.message); }
+      }
       return res.json({ success: true, provider, name: PROVIDERS[provider].name, sourceRef: `${provider}:${email.id}`, checkName: checkName(provider, email), email });
+    }
+    // The rest of the pre-send check: who it goes to and the pages it links to
+    if (req.method === 'POST' && action === 'presend') {
+      const listName = String(req.body?.listName || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const picked = pickLandingLinks(Array.isArray(req.body?.links) ? req.body.links.slice(0, 60) : []);
+      const audience = await presendAudience(userId, listName);
+      let scan = null;
+      if (picked.length && (await checkLimit(req, res, auth, 'campaign_build'))) {
+        const copy = String(req.body?.copy || '').slice(0, 6000);
+        scan = await scanCampaignPages(picked, { campaignCopy: copy }).catch(e => { console.warn('[presend] page scan:', e.message); return null; });
+      } else if (picked.length && res.headersSent) return;
+      const pages = pagesSummary(scan, picked);
+      const copyCall = ['go', 'fix_first', 'hold'].includes(req.body?.copyCall) ? req.body.copyCall : null;
+      return res.json({ success: true, version: PRESEND_VERSION, audience, pages, call: presendCall({ copyCall, audience, pages }) });
     }
     if (req.method === 'GET' && action === 'responses') {
       let conns = [];
@@ -292,7 +352,7 @@ export default async function handler(req, res) {
       RESP_CACHE.set(ck, { at: Date.now(), body });
       return res.json(body);
     }
-    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts or draft.' });
+    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts, drafts-all, draft or presend.' });
   } catch (e) {
     if (e.setup) return res.status(503).json({ error: e.message, code: 'setup_required' });
     if (e.userFacing) return res.status(e.status || 400).json({ error: e.message });
