@@ -17,7 +17,7 @@
 //     still match.
 // ─────────────────────────────────────────────────────────────
 import { atFetch, fq } from './_airtable.js';
-import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { vaultEntries, filterEntries, summarise, packHash, packCode, parsePackCode, toCsv, KINDS, VAULT_VERSION } from './_vault.js';
 import { gatherRecords, buildChecklist } from './_readiness.js';
 
@@ -60,6 +60,9 @@ export default async function handler(req, res) {
       return res.json({ success: true, version: VAULT_VERSION, kinds: KINDS, summary: summarise(entries), entries });
     }
 
+    // The one-click defence pack is on Pro and Agency; the timeline and
+    // the CSV of a member's own records stay on every plan
+    if (action === 'pack' && !(await requireFeature(req, res, auth, 'defence_pack'))) return;
     if (action === 'pack' || action === 'csv') {
       const filters = filtersFrom(req.query);
       // Whole seconds, so the pack code (which keeps seconds) rebuilds exactly the same pack

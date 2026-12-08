@@ -1,5 +1,7 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — workspaces.js v1.0
+// SENDWIZE — workspaces.js v1.1
+// v1.1: with plan tiers on (_plans.js), only the Agency plan adds clients,
+//   and a refusal is a 403 upgrade_required (the browser shows an upgrade card).
 // Client workspaces for agencies and freelancers. Each workspace is a
 // separate Sendwize account for one client: its own business profile,
 // fixes, lists, checks and score. The browser picks the active one with
@@ -22,7 +24,8 @@
 // ─────────────────────────────────────────────────────────────
 import { randomBytes } from 'node:crypto';
 import { atFetch, fq } from './_airtable.js';
-import { requireAuth, CORS_HEADERS, isWorkspaceId, activePlanIds, forgetWorkspace } from './_auth.js';
+import { requireAuth, CORS_HEADERS, isWorkspaceId, activePlanIds, memberTier, forgetWorkspace } from './_auth.js';
+import { allows, upgradeBody, tiersOn } from './_plans.js';
 
 const TABLE = 'Workspaces';
 const base = () => `https://api.airtable.com/v0/${process.env.BASE_ID}/${TABLE}`;
@@ -48,7 +51,8 @@ async function listFor(memberId) {
   return { records: ((await r.json()).records || []).sort((a, b) => String(a.fields.ClientName || '').localeCompare(String(b.fields.ClientName || ''))) };
 }
 
-async function mayAddClients(memberId) {
+async function mayAddClients(memberId, auth) {
+  if (tiersOn()) return allows(await memberTier(auth), 'workspaces');
   const allowed = (process.env.SENDWIZE_AGENCY_PLAN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!allowed.length) return true;
   const ids = await activePlanIds(memberId);
@@ -82,7 +86,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET' && action === 'list') {
       const { records, missingTable } = await listFor(memberId);
-      const canAdd = !missingTable && await mayAddClients(memberId);
+      const canAdd = !missingTable && await mayAddClients(memberId, auth);
       return res.json({
         workspaces: records.map(fmt), max: maxWorkspaces(),
         canAdd: canAdd && records.length < maxWorkspaces(), agency: canAdd || records.length > 0,
@@ -96,7 +100,7 @@ export default async function handler(req, res) {
     if (action === 'create') {
       const name = cleanName(body.name);
       if (!name) return res.status(400).json({ error: 'Give the client a name.' });
-      if (!(await mayAddClients(memberId))) return res.status(402).json({ error: 'Client workspaces come with the agency plan.', code: 'agency_plan_required' });
+      if (!(await mayAddClients(memberId, auth))) return res.status(403).json(upgradeBody('workspaces', tiersOn() ? await memberTier(auth) : null));
       const { records, missingTable } = await listFor(memberId);
       if (missingTable) return res.status(503).json({ error: 'Client workspaces are not set up yet.', code: 'setup_needed' });
       if (records.length >= maxWorkspaces()) return res.status(409).json({ error: `Your plan includes ${maxWorkspaces()} clients. Archive one or ask us for more.`, code: 'workspace_limit' });

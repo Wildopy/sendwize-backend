@@ -1,5 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
-   SENDWIZE: sw-connect.js v1.2  (browser)
+   SENDWIZE: sw-connect.js v1.3  (browser)
+   v1.3: plan tiers. Starter connects one platform; instead of "Connect
+     another platform" it offers Pro (upgrade card from sw-auth.js).
    "Pull straight from Klaviyo, Mailchimp or HubSpot" panel for List health and
    Audience read. Connect once with a read-only API key; after that one
    click pulls the data in the same shape as the platform's CSV export,
@@ -100,7 +102,8 @@
       } else if (drafts) {
         var have = st.conns.map(function (x) { return x.provider; });
         h += '<div class="swc-s">' + st.conns.map(function (x) { return '<span class="swc-ok">✓ ' + esc(x.name) + '</span>' + (x.account ? ' · ' + esc(x.account) : '') + ' · <button class="swc-link" data-act="disconnect" data-prov="' + esc(x.provider) + '">Disconnect</button>'; }).join('<br>') +
-          (have.length < 3 && !st.picking ? '<br><button class="swc-link" data-act="more">Connect another platform</button>' : '') + '</div>';
+          (have.length < Math.min(3, st.cap || 3) && !st.picking ? '<br><button class="swc-link" data-act="more">Connect another platform</button>'
+            : have.length < 3 && !st.picking ? '<br><span>Your plan connects ' + (st.cap || 1) + ' platform' + ((st.cap || 1) === 1 ? '' : 's') + '. <button class="swc-link" data-act="plan-more">Connect all three with Pro</button></span>' : '') + '</div>';
         if (st.picking) h += '<div class="swc-s" style="margin-bottom:8px">' + HINTS[st.picking] + '</div><div class="swc-row" style="margin-bottom:10px"><input class="swc-in" type="password" autocomplete="off" placeholder="Paste your ' + NAMES[st.picking] + ' API key" id="swc-key"><button class="swc-b pri" data-act="connect"' + (st.busy ? ' disabled' : '') + '>' + (st.busy === true ? 'Checking…' : 'Connect') + '</button><button class="swc-link" data-act="cancel">Cancel</button></div>';
         else if (st.more) h += '<div class="swc-row" style="margin-bottom:10px">' + connectButtons(have) + '<button class="swc-link" data-act="cancel">Cancel</button></div>';
         (st.errors || []).forEach(function (e) { h += '<div class="swc-msg er">' + esc(e.error) + '</div>'; });
@@ -148,6 +151,11 @@
         return;
       }
       if (t.dataset.act === 'more') { st.more = true; st.msg = ''; render(); return; }
+      if (t.dataset.act === 'plan-more') {
+        var p = window.SW && SW.plan ? SW.plan() : Promise.resolve(null);
+        p.then(function (pl) { var i = (pl && pl.features && pl.features.connections) || {}; if (window.SW && SW.showUpgrade) SW.showUpgrade({ feature: 'connections', featureName: i.name, line: i.line, needs: i.needs, needsName: i.needsName, tierName: pl && pl.tierName }); });
+        return;
+      }
       if (t.dataset.act === 'reload') { st.drafts = null; st.msg = ''; render(); loadDrafts(); return; }
       if (t.dataset.act === 'all') { st.showAll = true; render(); return; }
       if (t.dataset.pick) { st.picking = t.dataset.pick; st.msg = ''; render(); var i = document.getElementById('swc-key'); if (i) i.focus(); return; }
@@ -203,6 +211,7 @@
     render();
     f(q('status')).then(function (j) {
       st.conns = j.connections || [];
+      st.cap = j.cap || 3; // email platforms the member's plan connects at once
       if (j.setupRequired) { el.innerHTML = ''; if (opts.onStatus) opts.onStatus(null); return; }
       render(); loadLists();
       if (opts.onStatus) opts.onStatus(st.conns);

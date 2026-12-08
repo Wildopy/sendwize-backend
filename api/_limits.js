@@ -1,5 +1,8 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — _limits.js v1.0
+// SENDWIZE — _limits.js v1.1
+// v1.1: limits per plan (_plans.js). Starter gets about a third of each
+//   limit, Pro today's limits, Agency today's limits for each client
+//   workspace. With tiers switched off, everyone keeps today's limits.
 // Per-member daily caps on the tools that call Claude, so one account
 // (or a stolen token) can't run up the Anthropic bill.
 //
@@ -15,6 +18,8 @@
 // Override any cap with an env var, e.g. SENDWIZE_LIMIT_COPY_SCAN=100.
 // ─────────────────────────────────────────────────────────────
 import './_redis.js'; // accepts the KV_REST_API_* names too
+import { memberTier } from './_auth.js';
+import { scaledLimit, tiersOn } from './_plans.js';
 
 const DEFAULT_LIMITS = {
   copy_scan:      60,  // AI Scanner, Campaign Defence copy checks
@@ -60,16 +65,22 @@ export async function checkLimit(req, res, auth, bucket) {
     return true;
   }
   const day = new Date().toISOString().slice(0, 10);
-  // Per member, not per client workspace, so workspaces don't multiply the caps
-  const key = `sw:limit:${bucket}:${auth.memberId || auth.userId}:${day}`;
+  // Per member, so client workspaces don't multiply the caps, except on
+  // the Agency plan, whose limits are per client
+  const tier = tiersOn() ? await memberTier(auth) : null;
+  const who = tier === 'agency' && auth.workspace ? auth.userId : (auth.memberId || auth.userId);
+  const key = `sw:limit:${bucket}:${who}:${day}`;
   try {
     const count = await redis(['INCR', key]);
     if (count === 1) await redis(['EXPIRE', key, 60 * 60 * 26]);
-    const max = limitFor(bucket);
+    // No plan yet (free Site sweep for prospects) keeps today's limit
+    const max = tier ? scaledLimit(limitFor(bucket), tier) : limitFor(bucket);
     if (count > max) {
       res.status(429).json({
-        error: `You've reached today's limit for this tool (${max}). It resets at midnight UTC. Contact support if you need more.`,
-        code: 'daily_limit', bucket, limit: max,
+        error: tier === 'starter'
+          ? `You've reached today's Starter limit for this tool (${max}). It resets at midnight UTC. Pro has three times the daily limit.`
+          : `You've reached today's limit for this tool (${max}). It resets at midnight UTC. Contact support if you need more.`,
+        code: 'daily_limit', bucket, limit: max, tier,
       });
       return false;
     }

@@ -1,17 +1,17 @@
 {
- "generated": "2026-12-07T21:21:09.410Z",
+ "generated": "2026-12-08T21:04:06.475Z",
  "note": "Imported from regulator records. Not live: cases reach the product only once approved in data/case-approvals.json and published.",
  "counts": {
   "ready": {
    "ASA": 26
   },
   "held": {
-   "ASA": 432,
+   "ASA": 428,
    "CMA": 97,
    "ICO": 43
   }
  },
- "alreadyInLibrary": 1132,
+ "alreadyInLibrary": 1130,
  "icoPages": {
   "linked": 0,
   "of": 31,
@@ -86,8 +86,8 @@
   },
   {
    "year": 2021,
-   "listed": 40,
-   "read": 40
+   "listed": 34,
+   "read": 34
   },
   {
    "year": 2022,
@@ -117,7 +117,7 @@
  ],
  "heldReasons": {
   "ruling page did not load: 404": 1,
-  "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)": 431,
+  "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)": 427,
   "no outcome published yet (open investigation, no finding made)": 39,
   "no decision date in the record": 3,
   "no finding-type rule matched the CMA description": 10,
@@ -2706,34 +2706,6 @@
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
   },
   {
-   "id": "asa_dribble_media_ltd_t_a_midnite_2025",
-   "regulator": "ASA",
-   "name": "Dribble Media Ltd t/a Midnite",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/dribble-media-ltd-g25-1300959-dribble-media-ltd.html",
-   "match": "Dribble",
-   "date": "2025-09-17",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "CAP Code (Edition",
-   "volume": null,
-   "sector": null,
-   "media": "Social media (own site)",
-   "summary": "A post on Midnite’s X page featuring an AI generated video depicting footballer Trent Alexander-Arnold had strong appeal to under-18s.",
-   "action": "The ad must not appear again in the form complained of. We told Dribble Media Ltd t/a Midnite not to include a person or character who had strong appeal to those under 18 years of age.",
-   "types": [],
-   "evidence": {
-    "rules": [
-     "16.1",
-     "16.3",
-     "16.3"
-    ],
-    "topic": "Gambling",
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
    "id": "asa_gorgeous_shard_puzzle_studio_2025",
    "regulator": "ASA",
    "name": "Gorgeous Shard Puzzle Studio",
@@ -2758,6 +2730,34 @@
      "4.9"
     ],
     "topic": null,
+    "decision": "Upheld"
+   },
+   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
+  },
+  {
+   "id": "asa_dribble_media_ltd_t_a_midnite_2025",
+   "regulator": "ASA",
+   "name": "Dribble Media Ltd t/a Midnite",
+   "source": "ASA ruling",
+   "url": "https://www.asa.org.uk/rulings/dribble-media-ltd-g25-1300959-dribble-media-ltd.html",
+   "match": "Dribble",
+   "date": "2025-09-17",
+   "penalty": null,
+   "outcome": "Upheld ASA ruling",
+   "law": "CAP Code (Edition",
+   "volume": null,
+   "sector": null,
+   "media": "Social media (own site)",
+   "summary": "A post on Midnite’s X page featuring an AI generated video depicting footballer Trent Alexander-Arnold had strong appeal to under-18s.",
+   "action": "The ad must not appear again in the form complained of. We told Dribble Media Ltd t/a Midnite not to include a person or character who had strong appeal to those under 18 years of age.",
+   "types": [],
+   "evidence": {
+    "rules": [
+     "16.1",
+     "16.3",
+     "16.3"
+    ],
+    "topic": "Gambling",
     "decision": "Upheld"
    },
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
@@ -4801,30 +4801,6 @@
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
   },
   {
-   "id": "asa_person_s_unknown_t_a_velora_london_2025",
-   "regulator": "ASA",
-   "name": "Person(s) unknown t/a Velora London",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/person-s--unknown-g24-1269051-person-s--unknown.html",
-   "match": "Person",
-   "date": "2025-04-09",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "ASA ruling",
-   "volume": null,
-   "sector": null,
-   "media": "App (paid ad)",
-   "summary": "A paid-for Facebook ad and website made misleading claims including about where the business was based, materials used to make products, delivery times and money-back guarantees and also failed to include the geographical address from which they operated.",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "rules": [],
-    "topic": null,
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
    "id": "asa_person_s_unknown_t_a_rosely_london_a24-1268786",
    "regulator": "ASA",
    "name": "Person(s) unknown t/a Rosely London",
@@ -4839,6 +4815,30 @@
    "sector": null,
    "media": "Social media (paid ad)",
    "summary": "A paid-for Facebook ad and website made misleading claims including about the materials used to make products and money-back guarantees and also failed to include the geographical address from which they operated.",
+   "action": null,
+   "types": [],
+   "evidence": {
+    "rules": [],
+    "topic": null,
+    "decision": "Upheld"
+   },
+   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
+  },
+  {
+   "id": "asa_person_s_unknown_t_a_velora_london_2025",
+   "regulator": "ASA",
+   "name": "Person(s) unknown t/a Velora London",
+   "source": "ASA ruling",
+   "url": "https://www.asa.org.uk/rulings/person-s--unknown-g24-1269051-person-s--unknown.html",
+   "match": "Person",
+   "date": "2025-04-09",
+   "penalty": null,
+   "outcome": "Upheld ASA ruling",
+   "law": "ASA ruling",
+   "volume": null,
+   "sector": null,
+   "media": "App (paid ad)",
+   "summary": "A paid-for Facebook ad and website made misleading claims including about where the business was based, materials used to make products, delivery times and money-back guarantees and also failed to include the geographical address from which they operated.",
    "action": null,
    "types": [],
    "evidence": {
@@ -5847,11 +5847,11 @@
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
   },
   {
-   "id": "asa_person_s_unknown_t_a_mendio_life_a24-1245839",
+   "id": "asa_person_s_unknown_t_a_cishx_gb_a24-1245836",
    "regulator": "ASA",
-   "name": "Person(s) unknown t/a Mendio Life",
+   "name": "Person(s) unknown t/a Cishx GB",
    "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a24-1245839-person-s--unknown.html",
+   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a24-1245836-person-s--unknown.html",
    "match": "Person",
    "date": "2024-07-31",
    "penalty": null,
@@ -5860,42 +5860,15 @@
    "volume": null,
    "sector": null,
    "media": "Social media (paid ad)",
-   "summary": "A paid-for Meta ad which claimed that an acupressure clip could treat prostate issues made medical claims for a device that didn’t hold the applicable conformity marking and was not registered with the MHRA.",
-   "action": "The ad must not appear again in its current form. We told Person(s) unknown t/a Mendio Life not to make medical claims for devices that did not hold the applicable conformity marking and were not registered with the MHRA. We referred the matter to CAP’s Compliance team.",
+   "summary": "A paid-for Meta ad which claimed that underwear could treat prostate issues made medical claims for a device that didn’t hold the applicable conformity marking and was not registered with the MHRA.",
+   "action": "The ad must not appear again in its current form. We told Person(s) unknown t/a Cishx GB not to make medical claims for devices that did not hold the applicable conformity marking and were not registered with the MHRA. We referred the matter to CAP’s Compliance team.",
    "types": [],
    "evidence": {
     "rules": [
      "1.7",
      "1.7"
     ],
-    "topic": "Medical procedures and services Person(s) unknown 13",
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
-   "id": "asa_person_s_unknown_t_a_gauge_b_ready_locks_a24-1242111",
-   "regulator": "ASA",
-   "name": "Person(s) unknown t/a Gauge B-Ready Locks, Guardian Tech Locksmith Cranleigh, ApexCraft Locksmith Frimley and Alex the Locksmith West Molesey",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a24-1242111-person-s--unknown.html",
-   "match": "Person",
-   "date": "2024-07-31",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "CAP Code (Edition",
-   "volume": null,
-   "sector": null,
-   "media": "Internet (website content)",
-   "summary": "Four websites for locksmiths misleadingly stated that they were a local business and that they had physical premises in certain locations when this wasn’t the case.",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "rules": [
-     "1.7",
-     "1.7"
-    ],
-    "topic": "Delivery, construction and logistics Person(s) unknown 13",
+    "topic": "Health conditions Person(s) unknown 13",
     "decision": "Upheld"
    },
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
@@ -5928,11 +5901,38 @@
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
   },
   {
-   "id": "asa_person_s_unknown_t_a_cishx_gb_a24-1245836",
+   "id": "asa_person_s_unknown_t_a_gauge_b_ready_locks_a24-1242111",
    "regulator": "ASA",
-   "name": "Person(s) unknown t/a Cishx GB",
+   "name": "Person(s) unknown t/a Gauge B-Ready Locks, Guardian Tech Locksmith Cranleigh, ApexCraft Locksmith Frimley and Alex the Locksmith West Molesey",
    "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a24-1245836-person-s--unknown.html",
+   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a24-1242111-person-s--unknown.html",
+   "match": "Person",
+   "date": "2024-07-31",
+   "penalty": null,
+   "outcome": "Upheld ASA ruling",
+   "law": "CAP Code (Edition",
+   "volume": null,
+   "sector": null,
+   "media": "Internet (website content)",
+   "summary": "Four websites for locksmiths misleadingly stated that they were a local business and that they had physical premises in certain locations when this wasn’t the case.",
+   "action": null,
+   "types": [],
+   "evidence": {
+    "rules": [
+     "1.7",
+     "1.7"
+    ],
+    "topic": "Delivery, construction and logistics Person(s) unknown 13",
+    "decision": "Upheld"
+   },
+   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
+  },
+  {
+   "id": "asa_person_s_unknown_t_a_mendio_life_a24-1245839",
+   "regulator": "ASA",
+   "name": "Person(s) unknown t/a Mendio Life",
+   "source": "ASA ruling",
+   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a24-1245839-person-s--unknown.html",
    "match": "Person",
    "date": "2024-07-31",
    "penalty": null,
@@ -5941,15 +5941,15 @@
    "volume": null,
    "sector": null,
    "media": "Social media (paid ad)",
-   "summary": "A paid-for Meta ad which claimed that underwear could treat prostate issues made medical claims for a device that didn’t hold the applicable conformity marking and was not registered with the MHRA.",
-   "action": "The ad must not appear again in its current form. We told Person(s) unknown t/a Cishx GB not to make medical claims for devices that did not hold the applicable conformity marking and were not registered with the MHRA. We referred the matter to CAP’s Compliance team.",
+   "summary": "A paid-for Meta ad which claimed that an acupressure clip could treat prostate issues made medical claims for a device that didn’t hold the applicable conformity marking and was not registered with the MHRA.",
+   "action": "The ad must not appear again in its current form. We told Person(s) unknown t/a Mendio Life not to make medical claims for devices that did not hold the applicable conformity marking and were not registered with the MHRA. We referred the matter to CAP’s Compliance team.",
    "types": [],
    "evidence": {
     "rules": [
      "1.7",
      "1.7"
     ],
-    "topic": "Health conditions Person(s) unknown 13",
+    "topic": "Medical procedures and services Person(s) unknown 13",
     "decision": "Upheld"
    },
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
@@ -12361,115 +12361,6 @@
    "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
   },
   {
-   "id": "asa_advanced_wall_solutions_ltd_a21-1113388",
-   "regulator": "ASA",
-   "name": "Advanced Wall Solutions Ltd",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/advanced-wall-solutions-ltd-a21-1113388-advanced-wall-solutions-ltd.html",
-   "match": "Advanced",
-   "date": "2021-12-08",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "BCAP Code",
-   "volume": null,
-   "sector": null,
-   "media": "Television",
-   "summary": "A TV ad for an exterior wall application was banned for making misleading claims about the length of their trading history.",
-   "action": "The ad must not appear again in the form complained about. We told Advanced Wall Solutions Ltd t/a Proteks not to make claims about the length of their trading history unless they held adequate evidence. If their claim referred to the trading history of another company, we told them to ensure they could demonstrate that they had taken on the debts and liabilities of that company.",
-   "types": [],
-   "evidence": {
-    "rules": [
-     "3.1",
-     "3.9"
-    ],
-    "topic": null,
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
-   "id": "asa_diesel_london_ltd_2021",
-   "regulator": "ASA",
-   "name": "Diesel (London) Ltd",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/diesel--london--ltd-g21-1106146-diesel--london--ltd.html",
-   "match": "Diesel",
-   "date": "2021-12-08",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "CAP Code (Edition",
-   "volume": null,
-   "sector": null,
-   "media": "Social media (paid ad)",
-   "summary": "Two online display ads for the clothing retailer Diesel were banned for including overtly sexual imagery in an untargeted medium where they could be seen by children.",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "rules": [
-     "1.3"
-    ],
-    "topic": "Gender, sex and relationships Diesel (London)",
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
-   "id": "asa_dribble_media_ltd_t_a_midnite_a21-1123393",
-   "regulator": "ASA",
-   "name": "Dribble Media Ltd t/a Midnite",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/dribble-media-ltd-a21-1123393-dribble-media-ltd.html",
-   "match": "Dribble",
-   "date": "2021-12-08",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "CAP Code (Edition",
-   "volume": null,
-   "sector": null,
-   "media": "Social media (paid ad)",
-   "summary": "A paid-for Facebook ad for a betting service was banned for encouraging irresponsible gambling behaviour.",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "rules": [
-     "1.3",
-     "16.1",
-     "16.3",
-     "16.3"
-    ],
-    "topic": "Gambling",
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
-   "id": "asa_person_s_unknown_t_a_good_job_games_a21-1105222",
-   "regulator": "ASA",
-   "name": "Person(s) unknown t/a Good Job Games",
-   "source": "ASA ruling",
-   "url": "https://www.asa.org.uk/rulings/person-s--unknown-a21-1105222-person-s--unknown.html",
-   "match": "Person",
-   "date": "2021-12-08",
-   "penalty": null,
-   "outcome": "Upheld ASA ruling",
-   "law": "CAP Code (Edition",
-   "volume": null,
-   "sector": null,
-   "media": "App (paid ad)",
-   "summary": "Two in-app ads were banned for containing extremely graphic sexual imagery in a medium that would have general appeal, including to children. We considered the ads were likely to cause serious and widespread offence and had been inappropriately targeted.",
-   "action": "The ads must not appear again in the forms complained of. We told Person(s) unknown t/a Gumtree for Sex to ensure their ads did not cause serious or widespread offence and were not inappropriately targeted. We referred the matter to CAP's Compliance team.",
-   "types": [],
-   "evidence": {
-    "rules": [
-     "1.3",
-     "4.1"
-    ],
-    "topic": null,
-    "decision": "Upheld"
-   },
-   "reason": "not a Sendwize finding type (e.g. harm, offence, alcohol, gambling)"
-  },
-  {
    "id": "cma_viagogo_2025",
    "regulator": "CMA",
    "name": "viagogo",
@@ -12487,34 +12378,6 @@
    "action": null,
    "types": [
     "drip_pricing"
-   ],
-   "evidence": {
-    "outcome_type": null,
-    "case_state": [
-     "open"
-    ],
-    "penalty_sentence": null
-   },
-   "reason": "no outcome published yet (open investigation, no finding made)"
-  },
-  {
-   "id": "cma_autotrader_2026",
-   "regulator": "CMA",
-   "name": "Autotrader",
-   "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/autotrader-consumer-protection-enforcement-case",
-   "match": "Autotrader",
-   "date": null,
-   "penalty": null,
-   "outcome": null,
-   "law": "Consumer protection law",
-   "volume": null,
-   "refunds": null,
-   "sector": "media",
-   "summary": "The Competition and Markets Authority (CMA) is investigating Autotrader Limited’s (‘Autotrader’) compliance with the law on unfair commercial practices under the Digital Markets, Competition and Consumers Act 2024 (DMCC Act) in relation to publishing consumer reviews and consumer review information like star ratings.   ",
-   "action": null,
-   "types": [
-    "fake_reviews"
    ],
    "evidence": {
     "outcome_type": null,
@@ -12544,6 +12407,34 @@
    "types": [
     "drip_pricing",
     "misleading_reference_price"
+   ],
+   "evidence": {
+    "outcome_type": null,
+    "case_state": [
+     "open"
+    ],
+    "penalty_sentence": null
+   },
+   "reason": "no outcome published yet (open investigation, no finding made)"
+  },
+  {
+   "id": "cma_autotrader_2026",
+   "regulator": "CMA",
+   "name": "Autotrader",
+   "source": "GOV.UK CMA case page",
+   "url": "https://www.gov.uk/cma-cases/autotrader-consumer-protection-enforcement-case",
+   "match": "Autotrader",
+   "date": null,
+   "penalty": null,
+   "outcome": null,
+   "law": "Consumer protection law",
+   "volume": null,
+   "refunds": null,
+   "sector": "media",
+   "summary": "The Competition and Markets Authority (CMA) is investigating Autotrader Limited’s (‘Autotrader’) compliance with the law on unfair commercial practices under the Digital Markets, Competition and Consumers Act 2024 (DMCC Act) in relation to publishing consumer reviews and consumer review information like star ratings.   ",
+   "action": null,
+   "types": [
+    "fake_reviews"
    ],
    "evidence": {
     "outcome_type": null,
@@ -12637,6 +12528,35 @@
    "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
+   "id": "cma_bannatyne_health_club_2026",
+   "regulator": "CMA",
+   "name": "Bannatyne Health Club",
+   "source": "GOV.UK CMA case page",
+   "url": "https://www.gov.uk/cma-cases/bannatyne-health-club-consumer-protection-enforcement-case",
+   "match": "Bannatyne",
+   "date": null,
+   "penalty": null,
+   "outcome": null,
+   "law": "Consumer protection law",
+   "volume": null,
+   "refunds": null,
+   "sector": null,
+   "summary": "The Competition and Markets Authority (CMA) is investigating suspected infringements of consumer law in relation to the presentation of mandatory fees by The Bannatyne Group Limited trading as Bannatyne Health Club in the UK.",
+   "action": null,
+   "types": [
+    "drip_pricing",
+    "misleading_reference_price"
+   ],
+   "evidence": {
+    "outcome_type": null,
+    "case_state": [
+     "open"
+    ],
+    "penalty_sentence": null
+   },
+   "reason": "no outcome published yet (open investigation, no finding made)"
+  },
+  {
    "id": "cma_dignity_2026",
    "regulator": "CMA",
    "name": "Dignity",
@@ -12655,6 +12575,32 @@
    "types": [
     "fake_reviews"
    ],
+   "evidence": {
+    "outcome_type": null,
+    "case_state": [
+     "open"
+    ],
+    "penalty_sentence": null
+   },
+   "reason": "no outcome published yet (open investigation, no finding made)"
+  },
+  {
+   "id": "cma_adobe_2026",
+   "regulator": "CMA",
+   "name": "Adobe",
+   "source": "GOV.UK CMA case page",
+   "url": "https://www.gov.uk/cma-cases/adobe-consumer-protection-enforcement-case",
+   "match": "Adobe",
+   "date": null,
+   "penalty": null,
+   "outcome": null,
+   "law": "Consumer protection law",
+   "volume": null,
+   "refunds": null,
+   "sector": null,
+   "summary": "The Competition and Markets Authority (CMA) is investigating suspected infringements of consumer protection law in relation to an early termination fee term for certain products provided in the UK by Adobe Systems Software Ireland Limited (trading as Adobe).",
+   "action": null,
+   "types": [],
    "evidence": {
     "outcome_type": null,
     "case_state": [
@@ -12715,35 +12661,6 @@
     "outcome_type": null,
     "case_state": [
      "closed"
-    ],
-    "penalty_sentence": null
-   },
-   "reason": "no outcome published yet (open investigation, no finding made)"
-  },
-  {
-   "id": "cma_bannatyne_health_club_2026",
-   "regulator": "CMA",
-   "name": "Bannatyne Health Club",
-   "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/bannatyne-health-club-consumer-protection-enforcement-case",
-   "match": "Bannatyne",
-   "date": null,
-   "penalty": null,
-   "outcome": null,
-   "law": "Consumer protection law",
-   "volume": null,
-   "refunds": null,
-   "sector": null,
-   "summary": "The Competition and Markets Authority (CMA) is investigating suspected infringements of consumer law in relation to the presentation of mandatory fees by The Bannatyne Group Limited trading as Bannatyne Health Club in the UK.",
-   "action": null,
-   "types": [
-    "drip_pricing",
-    "misleading_reference_price"
-   ],
-   "evidence": {
-    "outcome_type": null,
-    "case_state": [
-     "open"
     ],
     "penalty_sentence": null
    },
@@ -12834,58 +12751,6 @@
    "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
-   "id": "cma_adobe_2026",
-   "regulator": "CMA",
-   "name": "Adobe",
-   "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/adobe-consumer-protection-enforcement-case",
-   "match": "Adobe",
-   "date": null,
-   "penalty": null,
-   "outcome": null,
-   "law": "Consumer protection law",
-   "volume": null,
-   "refunds": null,
-   "sector": null,
-   "summary": "The Competition and Markets Authority (CMA) is investigating suspected infringements of consumer protection law in relation to an early termination fee term for certain products provided in the UK by Adobe Systems Software Ireland Limited (trading as Adobe).",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "outcome_type": null,
-    "case_state": [
-     "open"
-    ],
-    "penalty_sentence": null
-   },
-   "reason": "no outcome published yet (open investigation, no finding made)"
-  },
-  {
-   "id": "cma_heating_oil_review_2026",
-   "regulator": "CMA",
-   "name": "Heating oil review",
-   "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/heating-oil-review-consumer-protection-enforcement-case",
-   "match": "Heating",
-   "date": null,
-   "penalty": null,
-   "outcome": null,
-   "law": "Consumer protection law",
-   "volume": null,
-   "refunds": null,
-   "sector": null,
-   "summary": "The Competition and Markets Authority (CMA) commenced a consumer protection review of the supply of heating oil to consumers.",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "outcome_type": null,
-    "case_state": [
-     "open"
-    ],
-    "penalty_sentence": null
-   },
-   "reason": "no outcome published yet (open investigation, no finding made)"
-  },
-  {
    "id": "cma_emma_group_2022",
    "regulator": "CMA",
    "name": "Emma Group",
@@ -12917,24 +12782,22 @@
    "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
-   "id": "cma_feefo_2026",
+   "id": "cma_heating_oil_review_2026",
    "regulator": "CMA",
-   "name": "Feefo",
+   "name": "Heating oil review",
    "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/feefo-consumer-protection-enforcement-case",
-   "match": "Feefo",
+   "url": "https://www.gov.uk/cma-cases/heating-oil-review-consumer-protection-enforcement-case",
+   "match": "Heating",
    "date": null,
    "penalty": null,
    "outcome": null,
    "law": "Consumer protection law",
    "volume": null,
    "refunds": null,
-   "sector": "media",
-   "summary": "The Competition and Markets Authority (CMA) is investigating Feefo Holdings Limited’s (‘Feefo’) compliance with the law on unfair commercial practices under the Digital Markets, Competition and Consumers Act 2024 (DMCC Act) in relation to publishing consumer reviews and consumer review information like star ratings.  ",
+   "sector": null,
+   "summary": "The Competition and Markets Authority (CMA) commenced a consumer protection review of the supply of heating oil to consumers.",
    "action": null,
-   "types": [
-    "fake_reviews"
-   ],
+   "types": [],
    "evidence": {
     "outcome_type": null,
     "case_state": [
@@ -12973,32 +12836,6 @@
    "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
-   "id": "cma_microsoft_2026",
-   "regulator": "CMA",
-   "name": "Microsoft",
-   "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/microsoft-consumer-protection-enforcement-case",
-   "match": "Microsoft",
-   "date": null,
-   "penalty": null,
-   "outcome": null,
-   "law": "Consumer protection law",
-   "volume": null,
-   "refunds": null,
-   "sector": null,
-   "summary": "The Competition and Markets Authority (CMA) is investigating suspected infringements of consumer law in relation to the presentation of information to customers about changes to Microsoft 365 Personal and Family subscriptions made by Microsoft Ireland Operations Limited.",
-   "action": null,
-   "types": [],
-   "evidence": {
-    "outcome_type": null,
-    "case_state": [
-     "open"
-    ],
-    "penalty_sentence": null
-   },
-   "reason": "no outcome published yet (open investigation, no finding made)"
-  },
-  {
    "id": "cma_leasehold_2019",
    "regulator": "CMA",
    "name": "Leasehold",
@@ -13023,6 +12860,34 @@
     "penalty_sentence": null
    },
    "reason": "no decision date in the record"
+  },
+  {
+   "id": "cma_online_consumer_reviews_2025",
+   "regulator": "CMA",
+   "name": "Online consumer reviews",
+   "source": "GOV.UK CMA case page",
+   "url": "https://www.gov.uk/cma-cases/online-consumer-reviews",
+   "match": "Online",
+   "date": null,
+   "penalty": null,
+   "outcome": null,
+   "law": "Consumer protection law",
+   "volume": null,
+   "refunds": null,
+   "sector": "ecommerce",
+   "summary": "The Competition and Market Authority's (CMA’s) work to protect consumers who rely on online reviews.",
+   "action": null,
+   "types": [
+    "fake_reviews"
+   ],
+   "evidence": {
+    "outcome_type": null,
+    "case_state": [
+     "open"
+    ],
+    "penalty_sentence": null
+   },
+   "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
    "id": "cma_online_reviews_2020",
@@ -13082,6 +12947,60 @@
    "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
+   "id": "cma_feefo_2026",
+   "regulator": "CMA",
+   "name": "Feefo",
+   "source": "GOV.UK CMA case page",
+   "url": "https://www.gov.uk/cma-cases/feefo-consumer-protection-enforcement-case",
+   "match": "Feefo",
+   "date": null,
+   "penalty": null,
+   "outcome": null,
+   "law": "Consumer protection law",
+   "volume": null,
+   "refunds": null,
+   "sector": "media",
+   "summary": "The Competition and Markets Authority (CMA) is investigating Feefo Holdings Limited’s (‘Feefo’) compliance with the law on unfair commercial practices under the Digital Markets, Competition and Consumers Act 2024 (DMCC Act) in relation to publishing consumer reviews and consumer review information like star ratings.  ",
+   "action": null,
+   "types": [
+    "fake_reviews"
+   ],
+   "evidence": {
+    "outcome_type": null,
+    "case_state": [
+     "open"
+    ],
+    "penalty_sentence": null
+   },
+   "reason": "no outcome published yet (open investigation, no finding made)"
+  },
+  {
+   "id": "cma_microsoft_2026",
+   "regulator": "CMA",
+   "name": "Microsoft",
+   "source": "GOV.UK CMA case page",
+   "url": "https://www.gov.uk/cma-cases/microsoft-consumer-protection-enforcement-case",
+   "match": "Microsoft",
+   "date": null,
+   "penalty": null,
+   "outcome": null,
+   "law": "Consumer protection law",
+   "volume": null,
+   "refunds": null,
+   "sector": null,
+   "summary": "The Competition and Markets Authority (CMA) is investigating suspected infringements of consumer law in relation to the presentation of information to customers about changes to Microsoft 365 Personal and Family subscriptions made by Microsoft Ireland Operations Limited.",
+   "action": null,
+   "types": [],
+   "evidence": {
+    "outcome_type": null,
+    "case_state": [
+     "open"
+    ],
+    "penalty_sentence": null
+   },
+   "reason": "no outcome published yet (open investigation, no finding made)"
+  },
+  {
    "id": "cma_online_hotel_booking_2017",
    "regulator": "CMA",
    "name": "Online hotel booking",
@@ -13110,34 +13029,6 @@
     "summary_from": "case page"
    },
    "reason": "no decision date in the record"
-  },
-  {
-   "id": "cma_online_consumer_reviews_2025",
-   "regulator": "CMA",
-   "name": "Online consumer reviews",
-   "source": "GOV.UK CMA case page",
-   "url": "https://www.gov.uk/cma-cases/online-consumer-reviews",
-   "match": "Online",
-   "date": null,
-   "penalty": null,
-   "outcome": null,
-   "law": "Consumer protection law",
-   "volume": null,
-   "refunds": null,
-   "sector": "ecommerce",
-   "summary": "The Competition and Market Authority's (CMA’s) work to protect consumers who rely on online reviews.",
-   "action": null,
-   "types": [
-    "fake_reviews"
-   ],
-   "evidence": {
-    "outcome_type": null,
-    "case_state": [
-     "open"
-    ],
-    "penalty_sentence": null
-   },
-   "reason": "no outcome published yet (open investigation, no finding made)"
   },
   {
    "id": "cma_fake_and_misleading_online_reviews_tradi_2019",
