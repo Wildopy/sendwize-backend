@@ -1,4 +1,4 @@
-// node scripts/check-plans.mjs — v1.0. Checks plan tiers (api/_plans.js)
+// node scripts/check-plans.mjs — v1.1 (owner logins). Checks plan tiers (api/_plans.js)
 // and the gates built on them: which plan unlocks which tool, the upgrade
 // card a locked tool answers with, per-plan daily limits, one email
 // platform on Starter, and that nothing changes while tiers are off.
@@ -152,6 +152,17 @@ ok(await lim('mem_starter', 20), 'Starter: 20th copy check of the day allowed');
 ok(!(await lim('mem_starter', 1)), 'Starter: 21st refused (a third of 60)');
 ok(await lim('mem_pro', 60) && !(await lim('mem_pro', 1)), 'Pro: today\'s limit of 60');
 ok(await lim('mem_agency', 60, 'wsaaaaaaaaaa') && await lim('mem_agency', 60, 'wsbbbbbbbbbb'), 'Agency: limits per client workspace');
+
+// The owner's own login: every tool without a plan
+process.env.SENDWIZE_ADMIN_MEMBER_IDS = 'mem_owner, mem_other';
+ok(P.isAdminMember('mem_owner') && !P.isAdminMember('mem_none') && !P.isAdminMember(''), 'admin list');
+r = await call(claims, { member: 'mem_owner', action: 'list' });
+ok(r.status !== 403, 'owner login: Claims watch opens with no plan');
+r = await call(profile, { member: 'mem_owner', action: 'plan' });
+eq(r.body.plan.tier, 'agency', 'owner login counts as Agency');
+r = await call(claims, { member: 'mem_none', action: 'list' });
+eq(r.status, 403, 'someone not on the list with no plan is still refused');
+delete process.env.SENDWIZE_ADMIN_MEMBER_IDS;
 
 // Tiers off: everything as before
 delete process.env.SENDWIZE_STARTER_PLAN_IDS; delete process.env.SENDWIZE_PRO_PLAN_IDS;
