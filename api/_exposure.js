@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — _exposure.js v1.0  (shared exposure engine)
+// SENDWIZE — _exposure.js v1.3  (shared exposure engine)
 // Underscore prefix: not an endpoint.
 //
 // ONE source of truth for every £ figure, the compliance score and the
@@ -42,6 +42,17 @@
 //   method() returns the constants below for the public "Sendwize
 //   exposure algorithm" page, so the page always matches this file.
 //
+// v1.3 (8 Dec 2026, founder's legal review): no £ figure for issues the
+//   ICO has never fined on their own (processor, joint-controller and
+//   data-sharing contracts, privacy notices): NO_FINE_OUTCOME instead.
+//   Consent-too-old ranges halved. B2B multiplier 1.0 (PECR consent rules
+//   don't cover corporate subscribers, so List health stops raising them).
+//   Factors: "clean history" removed (ICO fining guidance: no previous
+//   infringement is not mitigation), "fixed promptly" and "vulnerable
+//   people targeted" added, concealed sender +0.20. Lost sales if an ad is
+//   pulled 0/10/25%. ICO figures are before the 20% early payment
+//   discount; CMA fines are after any settlement discount.
+//
 // LEGAL POSITION: comparable published cases, not a prediction, not
 // legal advice. Weights and case anchors are for the founder to review.
 // ─────────────────────────────────────────────────────────────
@@ -76,7 +87,7 @@ const SECTOR_MULTIPLIERS = {
   ecommerce: 1.1,
   media:     1.0,
   general:   1.0,
-  b2b:       0.8,
+  b2b:       1.0,
   charity:   0.7,
 };
 
@@ -101,9 +112,11 @@ const ICO_LEGAL_MAX    = '\u00a317.5M or 4% of global annual turnover \u2014 whi
 const CMA_LEGAL_MAX    = 'Higher of \u00a3300,000 or 10% of global annual turnover (DMCCA 2024)';
 const NOT_LEGAL_ADVICE = 'Illustrative ranges based on published enforcement data. Not a prediction. Not legal advice.';
 const COMMERCIAL_DISCLAIMER = 'Estimated business cost based on your own inputs \u2014 not a regulatory fine, and not legal advice.';
+// v1.3: shown instead of a £ figure for issues with no published fine of their own
+const NO_FINE_OUTCOME = 'No published ICO fine for this alone. Usual outcome: a reprimand or an order to fix it.';
 const DUAA_WARNING = [
   'These ranges are based on ICO enforcement decisions issued before 5 February 2026, when the PECR maximum fine increased from \u00a3500,000 to \u00a317.5M or 4% of global turnover (Data Use and Access Act 2025, Commencement Order No. 6).',
-  'No PECR fines for email marketing have been issued under the new cap as of September 2026.',
+  'No PECR fines for email marketing have been issued under the new cap as of December 2026.',
   'All Sendwize ranges reflect pre-DUAA enforcement outcomes and should be treated as a conservative floor, not a ceiling.',
   'When the ICO issues its first post-DUAA penalties, Sendwize will recalibrate. Until then, your actual exposure under the new regime could be substantially higher than these ranges suggest.',
 ].join(' ');
@@ -125,10 +138,10 @@ const EXPOSURE_CONSTANTS = {
   consent_expired: {
     category: 'ICO',
     bands: {
-      under_1m:  { low: 5000,   high: 25000  },
-      '1m_10m':  { low: 12000,  high: 50000  },
-      '10m_50m': { low: 25000,  high: 70000  },
-      over_50m:  { low: 45000,  high: 80000  },
+      under_1m:  { low: 2500,   high: 12500  },
+      '1m_10m':  { low: 6000,   high: 25000  },
+      '10m_50m': { low: 12500,  high: 35000  },
+      over_50m:  { low: 22500,  high: 40000  },
     },
     lowDriver:  'First offence, prompt action on discovery, aging consent identified and suppressed quickly',
     highDriver: 'Deliberate inaction, large expired consent volume, complaints received from contacts',
@@ -147,6 +160,7 @@ const EXPOSURE_CONSTANTS = {
   },
   dpa_breach: {
     category: 'ICO',
+    noFine: true,
     bands: {
       under_1m:  { low: 20000,  high: 100000 },
       '1m_10m':  { low: 50000,  high: 250000 },
@@ -169,6 +183,7 @@ const EXPOSURE_CONSTANTS = {
   },
   data_quality: {
     category: 'ICO',
+    noFine: true,
     bands: {
       under_1m:  { low: 2000,   high: 10000  },
       '1m_10m':  { low: 5000,   high: 18000  },
@@ -216,6 +231,7 @@ const EXPOSURE_CONSTANTS = {
 
   no_article26_agreement: {
     category: 'ICO',
+    noFine: true,
     bands: {
       under_1m:  { low: 15000,  high: 80000  },
       '1m_10m':  { low: 40000,  high: 180000 },
@@ -261,6 +277,7 @@ const EXPOSURE_CONSTANTS = {
 
   partner_no_data_sharing_agreement: {
     category: 'ICO',
+    noFine: true,
     bands: {
       under_1m:  { low: 10000,  high: 50000  },
       '1m_10m':  { low: 25000,  high: 100000 },
@@ -348,6 +365,8 @@ function getExposureConstants(fixType) {
   return EXPOSURE_CONSTANTS[(fixType || '').toLowerCase()] || null;
 }
 function getICORange(def, revenueBand, sector) {
+  // v1.3: issues with no published fine of their own carry no £ range
+  if (def.noFine) return { low: 0, high: 0 };
   const band     = normaliseBand(revenueBand || 'under_1m');
   const rawRange = def.bands[band] || def.bands['under_1m'];
   return applySectorMultiplier(rawRange.low, rawRange.high, sector);
@@ -427,6 +446,20 @@ function buildExposureForFix(fixType, revenueBand, processingContext, storedExpo
     return { category: 'unknown', hasRange: false, legalMax: null, disclaimer: NOT_LEGAL_ADVICE };
   }
 
+  if (def.category === 'ICO' && def.noFine) {
+    return {
+      category:      'ICO',
+      hasRange:      false,
+      noFine:        true,
+      outcome:       NO_FINE_OUTCOME,
+      revenueBand:   normaliseBand(revenueBand || 'under_1m'),
+      sector:        normaliseSector(sector),
+      legalMax:      ICO_LEGAL_MAX,
+      legalMaxLabel: 'ICO statutory maximum (DUAA 2025)',
+      disclaimer:    NOT_LEGAL_ADVICE,
+    };
+  }
+
   if (def.category === 'ICO') {
     const range   = getICORange(def, revenueBand, sector);
     const factors = deriveContextualFactors(fixType, def, processingContext || null, sector);
@@ -449,7 +482,8 @@ function buildExposureForFix(fixType, revenueBand, processingContext, storedExpo
       legalMax:        ICO_LEGAL_MAX,
       legalMaxLabel:   'ICO statutory maximum (DUAA 2025)',
       disclaimer:      NOT_LEGAL_ADVICE,
-      rangeLabel:      'Comparable published cases \u00b7 sector-adjusted \u00b7 not a prediction \u00b7 not legal advice',
+      rangeLabel:      'Comparable published cases \u00b7 sector-adjusted \u00b7 before any early payment discount \u00b7 not a prediction \u00b7 not legal advice',
+      basisNote:       'Your turnover band sets the starting range. How many people were contacted, the harm and whether it was deliberate move the figure within it. Before any early payment discount.',
     };
   }
 
@@ -546,7 +580,9 @@ export const FACTORS = {
   consent_bundled:       { label: 'Consent bundled with other terms, or pre-ticked', weight: 0.15, source: 'ai' },
   continued_after_optout:{ label: 'Messages continued after people opted out', weight: 0.25, source: 'ai' },
   purchased_or_third_party_data: { label: 'Purchased, rented or partner-supplied data', weight: 0.20, source: 'ai' },
-  concealed_sender:      { label: 'Sender identity unclear or concealed', weight: 0.15, source: 'ai' },
+  concealed_sender:      { label: 'Sender identity unclear or concealed', weight: 0.20, source: 'ai' },
+  vulnerable_targeted:   { label: 'Aimed at people likely to be vulnerable (debt, health, age)', weight: 0.20, source: 'ai' },
+  fixed_promptly:        { label: 'Stopped or fixed promptly once found', weight: -0.10, source: 'ai' },
   sms_or_calls:          { label: 'SMS or calls involved (higher complaint rates)', weight: 0.08, source: 'ai' },
   complaints_mentioned:  { label: 'Complaints from recipients mentioned', weight: 0.15, source: 'ai' },
   isolated_issue:        { label: 'Isolated issue affecting one campaign or page', weight: -0.10, source: 'ai' },
@@ -558,7 +594,6 @@ export const FACTORS = {
   consent_records_none:  { label: 'No record is kept of when people opted in', weight: 0.15, source: 'profile' },
   regulator_contact:     { label: 'A regulator has been in contact in the last two years', weight: 0.15, source: 'profile' },
   complaints_received:   { label: 'Complaints received from recipients in the last two years', weight: 0.10, source: 'profile' },
-  clean_history:         { label: 'No complaints or regulator contact in the last two years', weight: -0.05, source: 'profile' },
 };
 export const AI_FACTOR_IDS = Object.keys(FACTORS).filter(k => FACTORS[k].source === 'ai');
 
@@ -740,7 +775,8 @@ export function ruleFactors(fix, sector, inputs = {}, assessment = null, revenue
   }
   if (inputs.regulatorContact) out.push({ id: 'regulator_contact', evidence: 'From your profile' });
   if (inputs.complaints) out.push({ id: 'complaints_received', evidence: 'From your profile' });
-  if (inputs.regulatorContact === false && inputs.complaints === false) out.push({ id: 'clean_history', evidence: 'From your profile' });
+  // v1.3: a clean history is not a factor. ICO fining guidance: having no
+  // previous infringements is not mitigation.
   const dataTypes = Array.isArray(ctx.dataTypes) ? ctx.dataTypes : [];
   if (dataTypes.some(d => /special category|health|biometric|political|religio|sexual|children/i.test(d))) out.push({ id: 'sensitive_data', evidence: dataTypes.join(', ') });
   else if (dataTypes.some(d => /behaviour|purchase|financial/i.test(d))) out.push({ id: 'behavioural_data', evidence: dataTypes.join(', ') });
@@ -888,7 +924,9 @@ export function refineExposure(exposure, fix, sector, assessment, inputs = {}) {
 export const COMMERCIAL_ASSUMPTIONS = {
   reworkShare: 0.10,     // redoing and re-approving the creative, share of campaign budget
   reworkMin: 500,
-  salesLost: { low: 0.25, likely: 0.5, high: 0.75 },   // share of expected sales lost if the ad is pulled
+  // v1.3: an ASA ruling usually lands after the campaign has run, so most
+  // sales are already made. Sendwize estimate.
+  salesLost: { low: 0, likely: 0.10, high: 0.25 },   // share of expected sales lost if the ad is pulled
   refunded:  { low: 0.05, likely: 0.15, high: 0.30 },  // share of campaign revenue refunded or compensated (fallback)
   // Payment disputes: share of affected customers who raise a chargeback or
   // formal complaint, and the fee on each on top of the order value. An
@@ -946,8 +984,8 @@ export function marketingCost(category, inputs = {}, campaign = {}, fixType = nu
     const rework = budget ? Math.max(A.reworkMin, budget * A.reworkShare) : 0;
     const lost = k => revenue ? revenue * A.salesLost[k] : 0;
     const lines = [];
-    if (budget) lines.push({ label: 'Redoing and re-approving the ad', amount: roundNice(rework), basis: `${pct(A.reworkShare)} of the campaign budget` });
-    if (revenue) lines.push({ label: 'Sales lost if it is pulled partway through', amount: roundNice(lost('likely')), basis: `${pct(A.salesLost.likely)} of expected campaign sales (${pct(A.salesLost.low)} if pulled late, ${pct(A.salesLost.high)} if early)` });
+    if (budget) lines.push({ label: 'Redoing and re-approving the ad', amount: roundNice(rework), basis: `${pct(A.reworkShare)} of the campaign budget. Sendwize estimate.` });
+    if (revenue) lines.push({ label: 'Sales lost if it is pulled partway through', amount: roundNice(lost('likely')), basis: `${pct(A.salesLost.likely)} of expected campaign sales (${pct(A.salesLost.low)} if the ruling comes after the campaign, ${pct(A.salesLost.high)} if early). ASA rulings usually come after a campaign ends. Sendwize estimate.` });
     return { ...base, available: true, needs, lines,
       low: roundNice(rework + lost('low')), mostLikely: roundNice(rework + lost('likely')), high: roundNice(rework + lost('high')) };
   }
@@ -970,7 +1008,7 @@ export function marketingCost(category, inputs = {}, campaign = {}, fixType = nu
   }
   const dispute = k => customers ? customers * A.disputes[k] * (aov + A.disputeFee) : 0;
   if (customers) lines.push({ label: 'Payment disputes and chargebacks', amount: roundNice(dispute('likely')), key: 'disputes', assumption: true,
-    basis: `${(A.disputes.likely * 100).toFixed(0)}% of ${customers.toLocaleString('en-GB')} customers dispute (${(A.disputes.low * 100).toFixed(1)}% to ${(A.disputes.high * 100).toFixed(0)}%), each costing the \u00a3${Math.round(aov)} order plus a \u00a3${A.disputeFee} fee. Sendwize assumption, not from a case.` });
+    basis: `${(A.disputes.likely * 100).toFixed(0)}% of ${customers.toLocaleString('en-GB')} customers dispute (${(A.disputes.low * 100).toFixed(1)}% to ${(A.disputes.high * 100).toFixed(0)}%), each costing the \u00a3${Math.round(aov)} order plus a \u00a3${A.disputeFee} fee. Sendwize estimate, not from a case.` });
   return { ...base, available: true, needs: aov ? [] : ['averageOrderValue'], customers, lines,
     low: roundNice(refund('low') + dispute('low')), mostLikely: roundNice(refund('likely') + dispute('likely')), high: roundNice(refund('high') + dispute('high')) };
 }
@@ -1039,8 +1077,8 @@ export function riskAddressed(pending, completed, now = new Date()) {
 const BAND_TURNOVER = { under_1m: 1000000, '1m_10m': 10000000, '10m_50m': 50000000, over_50m: null };
 export function cmaStatutoryMax(revenueBand) {
   const t = BAND_TURNOVER[normaliseBand(revenueBand)];
-  if (t === null) return { amount: null, label: 'Higher of £300,000 or 10% of global turnover' };
-  return { amount: Math.max(300000, Math.round(t * 0.1)), label: `Up to £${Math.max(300000, Math.round(t * 0.1)).toLocaleString('en-GB')} for a business your size (higher of £300k or 10% of turnover, DMCCA 2024)` };
+  if (t === null) return { amount: null, label: 'Legal maximum: higher of £300,000 or 10% of global turnover' };
+  return { amount: Math.max(300000, Math.round(t * 0.1)), label: `Legal maximum: up to £${Math.max(300000, Math.round(t * 0.1)).toLocaleString('en-GB')} for a business your size (higher of £300k or 10% of turnover, DMCCA 2024)` };
 }
 
 // An exact turnover gives the real cap: the higher of £300k or 10% of it
@@ -1048,7 +1086,7 @@ export function cmaMaxFor(revenueBand, turnover) {
   const t = num(turnover);
   if (!t) return cmaStatutoryMax(revenueBand);
   const amount = Math.max(300000, Math.round(t * 0.1));
-  return { amount, label: `Up to £${amount.toLocaleString('en-GB')} for a business your size (higher of £300k or 10% of turnover, DMCCA 2024)` };
+  return { amount, label: `Legal maximum: up to £${amount.toLocaleString('en-GB')} for a business your size (higher of £300k or 10% of turnover, DMCCA 2024)` };
 }
 
 // ── Risk by regulator: one entry per regulator for the headline ──
@@ -1212,7 +1250,7 @@ export function formatFixRecord(r, revenueBand, sector, inputs = {}) {
 export function method() {
   const ico = Object.entries(EXPOSURE_CONSTANTS)
     .filter(([, d]) => d.category === 'ICO')
-    .map(([type, d]) => ({ type, area: areaOf(type), bands: d.bands, caseAnchor: d.caseAnchor || null }));
+    .map(([type, d]) => ({ type, area: areaOf(type), bands: d.bands, caseAnchor: d.caseAnchor || null, noFine: !!d.noFine }));
   const asa = Object.entries(EXPOSURE_CONSTANTS)
     .filter(([, d]) => d.category === 'ASA')
     .map(([type, d]) => ({ type, referralRisk: d.referralRisk || 'medium' }));
@@ -1238,6 +1276,7 @@ export function method() {
     // the imported rulings are counted in libraryStats
     cases: CASE_ANCHORS.filter(c => !c.imported || c.penalty || c.refunds).map(c => ({ ...c, outcome: caseOutcome(c), url: c.url || (c.imported ? null : ICO_ACTION_URL) })),
     libraryStats: LIBRARY_STATS,
+    noFineOutcome: NO_FINE_OUTCOME,
     legal: { icoMax: ICO_LEGAL_MAX, cmaMax: CMA_LEGAL_MAX, duaaWarning: DUAA_WARNING, notLegalAdvice: NOT_LEGAL_ADVICE, commercialDisclaimer: COMMERCIAL_DISCLAIMER },
   };
 }
@@ -1245,5 +1284,5 @@ export function method() {
 export {
   normaliseBand, normaliseSector, getExposureConstants, getICORange, getRealisticMidpoint,
   buildExposureForFix, getScoreBand, EXPOSURE_CONSTANTS, SECTOR_MULTIPLIERS,
-  ICO_LEGAL_MAX, CMA_LEGAL_MAX, NOT_LEGAL_ADVICE, COMMERCIAL_DISCLAIMER, DUAA_WARNING,
+  ICO_LEGAL_MAX, CMA_LEGAL_MAX, NOT_LEGAL_ADVICE, COMMERCIAL_DISCLAIMER, DUAA_WARNING, NO_FINE_OUTCOME,
 };

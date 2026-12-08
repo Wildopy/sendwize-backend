@@ -97,7 +97,7 @@ export function audienceSummary(check, { now = Date.now(), listName = '' } = {})
   const issues = [];
   if (leaks) issues.push({ call: 'hold', text: `${plural(leaks, 'person who unsubscribed is', 'people who unsubscribed are')} back on this list. Remove them before sending.` });
   if (thirdParty) issues.push({ call: 'hold', text: `${plural(thirdParty, 'contact came', 'contacts came')} from bought, rented or partner data. The ICO's most common PECR fines start here.` });
-  if (softBad) issues.push({ call: 'fix_first', text: `${plural(softBad, 'contact is', 'contacts are')} on soft opt-in but never bought from you.` });
+  if (softBad) issues.push({ call: 'fix_first', text: `${plural(softBad, 'contact is', 'contacts are')} on soft opt-in with no sale or quote on record. Check each one, or leave them out of this send.` });
   // Unsubscribed, bounced and never-subscribed contacts are left out by the
   // platform itself, so only expired consent is raised here: the platform
   // still sends to those people

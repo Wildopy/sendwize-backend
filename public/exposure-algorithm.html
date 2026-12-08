@@ -241,7 +241,6 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
     if (p.consentRecords === 'all') out.push('consent_records_all'); else if (p.consentRecords === 'none') out.push('consent_records_none');
     if (p.priorRegulatorContact === 'Yes') out.push('regulator_contact');
     if (p.complaintsReceived === 'Yes') out.push('complaints_received');
-    if (p.priorRegulatorContact === 'No' && p.complaintsReceived === 'No') out.push('clean_history');
     return out;
   }
 
@@ -265,6 +264,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
     var yb = P ? bandOf(P.annualTurnover, P.revenueBand) : null;
     var h = row(['<th>Finding type</th>'].concat(BAND_KEYS.map(function (b) { return '<th class="' + (b === yb ? 'yours' : '') + '">' + esc(M.bands[b]) + (b === yb ? ' (you)' : '') + '</th>'; })));
     M.ico.forEach(function (t) {
+      if (t.noFine) { h += row(['<td>' + esc(nice(t.type)) + '<div style="font-size:11px;color:var(--mu)">' + esc(M.areas[t.area] || 'Other') + '</div></td>', '<td colspan="' + BAND_KEYS.length + '" style="color:var(--tm)">No £ figure. ' + esc(M.noFineOutcome || 'No published ICO fine for this alone.') + '</td>']); return; }
       h += row(['<td>' + esc(nice(t.type)) + '<div style="font-size:11px;color:var(--mu)">' + esc(M.areas[t.area] || 'Other') + '</div></td>'].concat(BAND_KEYS.map(function (b) {
         var r = t.bands[b]; return '<td class="num' + (b === yb ? ' yours' : '') + '">' + gbpK(r.low) + '–' + gbpK(r.high) + '</td>';
       })));
@@ -370,8 +370,8 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
     set('cmaTable', c);
     var A = M.commercial;
     set('commTable', row(['<th>Cost</th>', '<th>Applies to</th>', '<th>Assumption</th>']) +
-      row(['<td>Redoing and re-approving the ad</td>', '<td>ASA</td>', '<td>' + pct(A.reworkShare) + ' of the campaign budget (at least ' + gbp(A.reworkMin) + ')</td>']) +
-      row(['<td>Sales lost if the ad is pulled</td>', '<td>ASA</td>', '<td>' + pct(A.salesLost.likely) + ' of expected campaign sales (' + pct(A.salesLost.low) + ' if pulled late, ' + pct(A.salesLost.high) + ' if early)</td>']) +
+      row(['<td>Redoing and re-approving the ad</td>', '<td>ASA</td>', '<td>' + pct(A.reworkShare) + ' of the campaign budget (at least ' + gbp(A.reworkMin) + '). Sendwize estimate.</td>']) +
+      row(['<td>Sales lost if the ad is pulled</td>', '<td>ASA</td>', '<td>' + pct(A.salesLost.likely) + ' of expected campaign sales (' + pct(A.salesLost.low) + ' if the ruling comes after the campaign, ' + pct(A.salesLost.high) + ' if early). Sendwize estimate.</td>']) +
       row(['<td>Refunds or compensation</td>', '<td>CMA</td>', '<td>' + pct(A.refunded.likely) + ' of campaign revenue (range ' + pct(A.refunded.low) + ' to ' + pct(A.refunded.high) + ')</td>']));
   }
 

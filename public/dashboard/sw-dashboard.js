@@ -1,5 +1,9 @@
 /* ─────────────────────────────────────────────────────────────
-   SENDWIZE: sw-dashboard.js v1.8  (browser)
+   SENDWIZE: sw-dashboard.js v1.9  (browser)
+   v1.9: legal review. ICO findings with no published fine show
+     "Reprimand" and the usual outcome instead of a £ figure; the CMA tile
+     is labelled as the legal maximum, and its published fines as after
+     any settlement discount.
    v1.8: "Your risk" rows cut to one short line each and shown as a
      2x2 grid of tiles; detail stays behind Why? and See them.
    v1.6: tool bar tiles with each tool's name and what it's for, and a
@@ -470,9 +474,9 @@
     var cmaN = c.count + c.alsoAsa;
     if (cmaN) {
       var cb = plural(cmaN, 'finding');
-      if (c.fines) cb += ' · ' + (c.fines.sameIssue ? 'fines for these issues' : 'fines so far') + ' ' + range(c.fines.low, c.fines.high) + (c.fines.cases.length ? ' (' + caseLink(c.fines.cases[0]) + ')' : '');
+      if (c.fines) cb += ' · ' + (c.fines.sameIssue ? 'fines for these issues' : 'fines so far') + ' ' + range(c.fines.low, c.fines.high) + ' after any settlement discount' + (c.fines.cases.length ? ' (' + caseLink(c.fines.cases[0]) + ')' : '');
       cb += '.';
-      rows.push(row('cma', 'CMA', 'Consumer law', c.max && c.max.amount ? 'Up to ' + gbpK(c.max.amount) : 'Up to 10% of turnover', cb, c.count ? 'CMA' : 'ASA', c.leadFixId));
+      rows.push(row('cma', 'CMA', 'Consumer law \u00b7 legal maximum', c.max && c.max.amount ? 'Up to ' + gbpK(c.max.amount) : 'Up to 10% of turnover', cb, c.count ? 'CMA' : 'ASA', c.leadFixId));
     }
     if (a.count) {
       var ab = plural(a.count, 'finding') + ' · an upheld ruling names you and the ad comes down' + (a.example ? ' (' + caseLink(a.example) + ')' : '') + '.';
@@ -687,6 +691,7 @@
   function expLine(f) {
     var e = f.exposure;
     if (!e) return '';
+    if (e.category === 'ICO' && e.noFine) return '<div class="sw-fx-exp"><span class="sw-badge ico">ICO</span> No published fine for this alone. Usually a reprimand or an order to fix it.</div>';
     if (e.category === 'ICO' && e.realisticHigh) return '<div class="sw-fx-exp"><span class="sw-badge ico">ICO</span> <span class="sw-fx-range">' + likely(e.mostLikely, e.realisticLow, e.realisticHigh) + (e.mostLikely ? ' (' + range(e.realisticLow, e.realisticHigh) + ')' : '') + '</span>' + (e.basis === 'assessed' ? ' <span class="sw-badge est">AI-assessed</span>' : '') + ' <button class="sw-link" data-act="why" data-id="' + esc(f.id) + '">Why?</button></div>';
     if (e.category === 'ASA' || e.category === 'CMA') {
       var m = e.marketingCost;
@@ -808,6 +813,7 @@
   function valueChip(f) {
     var e = f.exposure;
     if (!e) return '';
+    if (e.category === 'ICO' && e.noFine) return '<span class="sw-fx-val sm">Reprimand<small>ICO</small></span>';
     if (e.category === 'ICO' && e.realisticHigh) return '<span class="sw-fx-val">' + (e.mostLikely ? gbpK(e.mostLikely) : range(e.realisticLow, e.realisticHigh)) + '<small>ICO</small></span>';
     if (e.category === 'ASA') return '<span class="sw-fx-val sm">' + (e.marketingCost && e.marketingCost.available ? gbpK(e.marketingCost.mostLikely) : 'Ruling') + '<small>ASA</small></span>';
     if (e.category === 'CMA') return '<span class="sw-fx-val sm">' + (e.marketingCost && e.marketingCost.available ? gbpK(e.marketingCost.mostLikely) : 'Fine risk') + '<small>CMA</small></span>';
@@ -1034,7 +1040,8 @@
         (e.mostLikely ? '<div class="sw-hs">Most likely figure. Likely range ' + range(e.realisticLow, e.realisticHigh) + '.</div>' : '') +
         '<div class="sw-hs">' + ({ assessed: 'Placed using your profile, rules and an AI reading of your evidence.', rules: 'Placed using your profile and facts we hold about this finding.', standard: 'Middle of the published-case range. Add the details below to place it more precisely.' }[e.basis] || '') + '</div>' +
         '<div class="sw-frame"><i style="left:' + Math.max(0, l).toFixed(1) + '%;width:' + Math.max(2, w).toFixed(1) + '%"></i></div>' +
-        '<div class="sw-frame-l"><span>' + gbpK(e.frameLow) + '</span><span>Published-case range for your size and sector</span><span>' + gbpK(e.frameHigh) + '</span></div></div>';
+        '<div class="sw-frame-l"><span>' + gbpK(e.frameLow) + '</span><span>Published-case range for your size and sector</span><span>' + gbpK(e.frameHigh) + '</span></div>' +
+        (e.basisNote ? '<div class="sw-note" style="margin-top:8px">' + esc(e.basisNote) + '</div>' : '') + '</div>';
       h += tightenForm(e, x, f.id);
       var fac = e.factors || [];
       h += '<div class="sw-dr-sec"><div class="sw-lbl">What moved it</div>' + (fac.length ? fac.map(function (q) {
@@ -1046,6 +1053,8 @@
       h += casesBlock(e.closestCases);
       if ((x.tips || []).length) h += '<div class="sw-dr-sec"><div class="sw-lbl">What would bring it down</div>' + x.tips.map(function (t) { return '<div class="sw-fac"><span class="sw-fac-ic down">↓</span><div>' + esc(t) + '</div></div>'; }).join('') + '</div>';
       h += '<div class="sw-dr-sec"><div class="sw-note">' + esc(e.rangeLabel || '') + '. Legal maximum: ' + esc(x.legalMax) + '. ' + esc(x.duaaWarning || '') + '</div></div>';
+    } else if (e.category === 'ICO' && e.noFine) {
+      h += '<div class="sw-dr-sec"><div class="sw-hs">' + esc(e.outcome) + '</div><div class="sw-note" style="margin-top:8px">Sendwize shows no £ figure because no published ICO fine rests on this issue on its own. It still matters: it can add to a fine for a wider breach. Legal maximum: ' + esc(x.legalMax) + '.</div></div>';
     } else if (e.category === 'ASA') {
       h += '<div class="sw-dr-sec"><div class="sw-hs">The ASA does not fine. The risk is an upheld ruling published under your brand name.</div>' + (e.referralNote ? '<div class="sw-note" style="margin-top:8px">' + esc(e.referralNote) + '</div>' : '') + '</div>';
       h += casesBlock(e.closestCases);

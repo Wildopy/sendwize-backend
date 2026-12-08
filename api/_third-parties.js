@@ -212,6 +212,7 @@ export function exposureFor(risks, profile = {}) {
     const def = getExposureConstants(r.fixType);
     if (!def) continue;
     if (def.category !== 'ICO') { other.push(def.category); continue; }
+    if (def.noFine) continue; // no published fine for this alone: no £ (_exposure.js v1.3)
     const range = getICORange(def, band, sector);
     const area = areaOf(r.fixType);
     (groups[area] = groups[area] || []).push({ low: range.low, high: range.high, mid: Math.round((range.low + range.high) / 2) });

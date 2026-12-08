@@ -1,5 +1,13 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — _list-insights.js v1.0
+// SENDWIZE — _list-insights.js v1.2
+// v1.2 (8 Dec 2026, legal review): PECR Reg 22's consent rules protect
+//   individual subscribers only. A contact at a company address is a
+//   corporate subscriber, so consent reasons (expired, bought data, soft
+//   opt-in) become one amber "company_address" check: make sure it isn't a
+//   sole trader or partnership. Opt-outs still count in full. Soft opt-in
+//   with no purchase is amber, not red: Reg 22(3) also covers negotiations
+//   for a sale (a quote), and charities have their own soft opt-in since
+//   5 Feb 2026, so a charity's soft opt-in contacts aren't flagged.
 // The reveals List Intelligence leads with. Pure functions over the
 // normalised contacts (see _normalise.js normaliseListRow), so the
 // same upload always gives the same answer.
@@ -32,6 +40,15 @@ const DISPOSABLE = new Set(['mailinator.com','guerrillamail.com','10minutemail.c
 const ROLE = new Set(['admin','info','support','help','contact','sales','marketing','noreply','no-reply','postmaster','webmaster','abuse','hello','office','team','billing','accounts','enquiries','enquiry','mail','email']);
 const TYPO = new Set(['gmai.com','gmial.com','gamil.com','hotmial.com','hotmai.com','yahooo.com','yaho.com','outlok.com','outloo.com','livee.com','iclod.com']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Webmail and ISP domains: an address here belongs to an individual.
+// Anything else is treated as a company address (a corporate subscriber).
+const PERSONAL_DOMAIN = /^(gmail|googlemail|hotmail|outlook|live|msn|windowslive|yahoo|ymail|rocketmail|icloud|me|mac|aol|btinternet|btopenworld|sky|virginmedia|blueyonder|ntlworld|talktalk|tiscali|plusnet|orange|protonmail|proton|pm|gmx|mail|email|zoho|fastmail|hey|tutanota|yandex|qq|163)\./i;
+export function isCompanyAddress(email) {
+  const domain = String(email || '').toLowerCase().split('@')[1] || '';
+  return !!domain && domain.includes('.') && !PERSONAL_DOMAIN.test(domain) && !DISPOSABLE.has(domain);
+}
+// Reasons that rest on PECR consent rules, which don't cover corporate subscribers
+const CONSENT_ONLY = ['third_party', 'soft_optin_no_purchase', 'consent_expired', 'consent_expiring'];
 
 // Reason codes. Red stops marketing; amber needs attention.
 export const REASONS = {
@@ -42,17 +59,18 @@ export const REASONS = {
   bounced:          { band: 'red',   label: 'Bounced or cleaned' },
   not_subscribed:   { band: 'red',   label: 'Never subscribed to marketing' },
   third_party:      { band: 'red',   label: 'Bought, rented or partner data' },
-  soft_optin_no_purchase: { band: 'red', label: 'Soft opt-in with no purchase' },
+  soft_optin_no_purchase: { band: 'amber', label: 'Soft opt-in with no sale or quote on record' },
   consent_expired:  { band: 'red',   label: 'No sign-up or engagement within your consent period' },
   consent_expiring: { band: 'amber', label: 'Consent period ends within 90 days' },
+  company_address:  { band: 'amber', label: 'Company address: PECR consent may not apply. Check it isn\u2019t a sole trader or partnership' },
   dormant:          { band: 'amber', label: 'No engagement in 12 months' },
   unknown_basis:    { band: 'amber', label: 'Consent basis not recorded' },
   no_signup_record: { band: 'amber', label: 'No record of when they signed up' },
   role_based:       { band: 'amber', label: 'Role address (info@, sales@)' },
   typo_domain:      { band: 'amber', label: 'Likely typo in the domain' },
 };
-const RED_ORDER = ['invalid', 'disposable', 'opted_out', 'leak', 'bounced', 'not_subscribed', 'third_party', 'soft_optin_no_purchase', 'consent_expired'];
-const AMBER_ORDER = ['consent_expiring', 'dormant', 'unknown_basis', 'no_signup_record', 'role_based', 'typo_domain'];
+const RED_ORDER = ['invalid', 'disposable', 'opted_out', 'leak', 'bounced', 'not_subscribed', 'third_party', 'consent_expired'];
+const AMBER_ORDER = ['company_address', 'soft_optin_no_purchase', 'consent_expiring', 'dormant', 'unknown_basis', 'no_signup_record', 'role_based', 'typo_domain'];
 
 // Finding type each reason matches in the case library (_cases.js).
 // Only reasons where the member would actually be marketing to people
@@ -108,7 +126,7 @@ function isTruthy(raw) { return /^(yes|true|1|y|unsubscribed|opted out)$/i.test(
 
 // One verdict per contact: band, every reason, and the consent clock
 export function classifyContact(c, opts) {
-  const { now, validityDays, has, optoutKeys } = opts;
+  const { now, validityDays, has, optoutKeys, charity } = opts;
   const reasons = [];
   const email = c.email || '';
   const [local = '', domain = ''] = email.split('@');
@@ -126,7 +144,7 @@ export function classifyContact(c, opts) {
   const basis = c.consentBasis || null;
   if (basis === 'purchased' || basis === 'partner') reasons.push('third_party');
   const boughtEvidence = !!(time(c.lastPurchase) || (c.orderValue > 0) || (c.orderCount > 0));
-  if (basis === 'soft_opt_in' && has.purchase && !boughtEvidence) reasons.push('soft_optin_no_purchase');
+  if (basis === 'soft_opt_in' && has.purchase && !boughtEvidence && !charity) reasons.push('soft_optin_no_purchase');
 
   // Consent clock: the latest sign-up or sign of interest, against the member's chosen period
   const signup = time(c.optinTime) || time(c.confirmTime) || time(c.dateAdded);
@@ -154,10 +172,18 @@ export function classifyContact(c, opts) {
   if (ROLE.has(local.split('+')[0].split('.')[0])) reasons.push('role_based');
   if (TYPO.has(domain)) reasons.push('typo_domain');
 
+  // Corporate subscriber: consent reasons don't apply, one amber check instead
+  const company = isCompanyAddress(email);
+  if (company && reasons.some(r => CONSENT_ONLY.includes(r))) {
+    for (let i = reasons.length - 1; i >= 0; i--) if (CONSENT_ONLY.includes(reasons[i])) reasons.splice(i, 1);
+    reasons.push('company_address');
+    daysLeft = null;
+  }
+
   const red = RED_ORDER.filter(r => reasons.includes(r));
   const amber = AMBER_ORDER.filter(r => reasons.includes(r));
   const band = red.length ? 'red' : amber.length ? 'amber' : 'green';
-  return { band, reasons: red.concat(amber), primary: red[0] || amber[0] || null, daysLeft, signup, lastSeen: lastSeen || null, bought: boughtEvidence, basis };
+  return { band, reasons: red.concat(amber), primary: red[0] || amber[0] || null, daysLeft, signup, lastSeen: lastSeen || null, bought: boughtEvidence, basis, company };
 }
 
 // What the mapped columns let us check
@@ -310,7 +336,8 @@ export function buildListInsights(contacts, opts = {}) {
   const has = capabilities(opts.mapping);
   const values = r => (opts.value ? opts.value(r.c) : 0);
 
-  const rows = contacts.map(c => ({ c, v: classifyContact(c, { now, validityDays, has, optoutKeys: opts.optoutKeys }) }));
+  const charity = !!opts.charity || String(opts.sector || '').toLowerCase() === 'charity';
+  const rows = contacts.map(c => ({ c, v: classifyContact(c, { now, validityDays, has, optoutKeys: opts.optoutKeys, charity }) }));
   const total = rows.length;
   const real = realList(rows, total, values);
 
@@ -337,7 +364,7 @@ export function buildListInsights(contacts, opts = {}) {
     : !has.purchase
       ? { checked: false, onSoftOptIn: soft.length, note: soft.length ? `${fmt(soft.length)} contacts are on soft opt-in. Add a purchase column (last order, orders or spend) to check they actually bought.` : null }
       : { checked: true, onSoftOptIn: soft.length, noPurchase: softBad.length,
-          sentence: softBad.length ? `${fmt(softBad.length)} contacts marked soft opt-in have never bought from you. Soft opt-in only covers people who bought or started to buy, so they need to opt in.` : null };
+          sentence: softBad.length ? `${fmt(softBad.length)} contacts marked soft opt-in have no sale on record. Soft opt-in covers people who bought or asked about buying (for example a quote) and were offered an opt-out then. Check each one, or ask them to opt in.` : null };
 
   const thirdParty = rows.filter(r => r.v.reasons.includes('third_party')).length;
 
@@ -374,7 +401,9 @@ export function buildListInsights(contacts, opts = {}) {
   const headline = `${fmt(real.green)} of your ${fmt(total)} contacts are safe to market today.`;
   const reveals = [];
   if (leaks.sentence) reveals.push({ kind: 'leak', severity: 'red', text: leaks.sentence });
-  if (softOptIn.sentence) reveals.push({ kind: 'soft_opt_in', severity: 'red', text: softOptIn.sentence });
+  if (softOptIn.sentence) reveals.push({ kind: 'soft_opt_in', severity: 'amber', text: softOptIn.sentence });
+  const companyCount = allReasons.company_address || 0;
+  if (companyCount) reveals.push({ kind: 'company_address', severity: 'info', text: `${fmt(companyCount)} contacts at company addresses would otherwise be flagged for consent. PECR's consent rules don't cover company addresses, so they're amber, not red. Check none are sole traders or partnerships, who count as individuals, and keep offering an opt-out.` });
   if (thirdParty) reveals.push({ kind: 'third_party', severity: 'red', text: `${fmt(thirdParty)} contacts came from bought, rented or partner data. The ICO's most common PECR fines start here.` });
   if (real.expiring60) {
     const worth = real.expiring60Spent ? `. They've spent ${gbp(real.expiring60Spent)} with you` : real.expiring60Value >= 100 ? `, worth an estimated ${gbp(real.expiring60Value)}` : '';

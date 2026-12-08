@@ -287,7 +287,7 @@ const RULING_TO_LIST_REASONS = {
   suppression_breach: ['leak'],
 };
 const REASON_WORDS = {
-  soft_optin_no_purchase: 'held on soft opt-in without a purchase', third_party: 'from bought or partner data',
+  soft_optin_no_purchase: 'held on soft opt-in with no sale on record', third_party: 'from bought or partner data',
   consent_expired: 'past your consent period', leak: 'unsubscribed earlier but active again',
 };
 async function notifyListImpact(allItems) {

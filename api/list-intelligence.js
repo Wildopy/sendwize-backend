@@ -1,5 +1,7 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — list-intelligence.js v2.0
+// SENDWIZE — list-intelligence.js v2.2
+// v2.2 (legal review): company addresses don't fall below the consent
+// threshold, and a charity's soft opt-in contacts aren't flagged.
 // v2.0: "your real list" (green / amber / red with reasons), consent clock on
 // the member's chosen period (default 24 months) replacing the half-life
 // model, sign-up source quality joined to Site Sweep form findings, evidence
@@ -36,7 +38,7 @@ import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
 import { smartDetect, smartValidate } from './_smart-import.js';
 import { validateListUpload, normaliseListRow } from './_normalise.js';
-import { buildListInsights, emailKey, DEFAULT_CONSENT_MONTHS } from './_list-insights.js';
+import { buildListInsights, emailKey, DEFAULT_CONSENT_MONTHS, isCompanyAddress } from './_list-insights.js';
 import { buildLibrary } from './_cases.js';
 import { lapsedBetween } from './_memory.js';
 import { buildExposureForFix, refineExposure, clusterExposure, profileContext, normaliseSector, BAND_LABELS, ICO_LEGAL_MAX, NOT_LEGAL_ADVICE } from './_exposure.js';
@@ -281,6 +283,10 @@ const DEFAULT_VALIDITY_DAYS = Math.round(DEFAULT_CONSENT_MONTHS * 30.44);
 const CONSENT_THRESHOLD = 1;
 
 function dimension1_consent(contact, validityDays = DEFAULT_VALIDITY_DAYS) {
+  const consentDecayRate0 = parseFloat((100 * 30 / validityDays).toFixed(2));
+  // v2.2: a company address is a corporate subscriber; PECR consent rules don't
+  // cover it, so it never falls below the consent threshold (_list-insights v1.2)
+  if (isCompanyAddress(contact.email)) return { consentStrength: 60, consentDecayRate: consentDecayRate0, daysToThreshold: null };
   const t = d => { const x = d ? new Date(d).getTime() : NaN; return isNaN(x) ? 0 : x; };
   const signup = t(contact.optinTime) || t(contact.confirmTime) || t(contact.dateAdded);
   const anchor = Math.max(signup, t(contact.lastEngagement), t(contact.lastClick), t(contact.lastPurchase));
@@ -422,7 +428,7 @@ const LIST_EXPOSURE_ENGINE = 'cases-1';
 const FINDING_LABELS = {
   consent_expired: 'Contacts past your consent period',
   suppression_breach: 'Unsubscribed contacts still active',
-  consent_missing: 'Soft opt-in contacts who never bought',
+  consent_missing: 'Soft opt-in contacts with no sale on record',
   third_party_list: 'Bought, rented or partner data',
   invalid_consent_mechanism: 'Contacts from a sign-up form with issues',
 };
@@ -434,7 +440,7 @@ function listFindings(listName, analysis, insights, consentMonths) {
   add('consent_expired', analysis.liabilityCount, `${analysis.liabilityCount} contacts in "${listName}" have had no sign-up or engagement within the ${consentMonths}-month consent period.`);
   if (insights) {
     add('suppression_breach', insights.leaks?.count || 0, `${insights.leaks?.count} contacts unsubscribed in an earlier upload but are active here.`);
-    if (insights.softOptIn?.checked) add('consent_missing', insights.softOptIn.noPurchase || 0, `${insights.softOptIn.noPurchase} contacts held on soft opt-in have never bought.`);
+    if (insights.softOptIn?.checked) add('consent_missing', insights.softOptIn.noPurchase || 0, `${insights.softOptIn.noPurchase} contacts held on soft opt-in have no sale or quote on record.`);
     add('third_party_list', insights.thirdParty || 0, `${insights.thirdParty} contacts came from bought, rented or partner data.`);
     const badForm = (insights.provenance?.sources || []).find(g => g.sweepFindings && g.sweepFindings.length);
     if (insights.provenance?.available && badForm) add('invalid_consent_mechanism', badForm.count || 0, `${badForm.count} contacts came from a sign-up form where Site Sweep found: ${badForm.sweepFindings[0].title}.`);
@@ -734,10 +740,10 @@ async function emitInsightFixes(userId, listName, ins) {
     description: `${ins.leaks.count.toLocaleString()} contacts on "${listName}" unsubscribed in an earlier upload but are active here. Suppress them unless they re-subscribed.`,
     severity: 'High', contactVolume: ins.leaks.count, resolvedSummary: resolved('Unsubscribe leak') });
   if (ins.softOptIn.checked) await emitLIFix(userId, listName, { fixType: 'consent_missing', sourceRecordId: `li-softoptin:${slug}`, presentNow: ins.softOptIn.noPurchase > 0,
-    description: `${(ins.softOptIn.noPurchase || 0).toLocaleString()} contacts on "${listName}" are held on soft opt-in but have never bought. Soft opt-in doesn't cover them: ask them to opt in or stop marketing to them.`,
-    severity: 'High', contactVolume: ins.softOptIn.noPurchase, resolvedSummary: resolved('Soft opt-in gap') });
+    description: `${(ins.softOptIn.noPurchase || 0).toLocaleString()} contacts on "${listName}" are held on soft opt-in with no sale or quote on record. Soft opt-in only covers people who bought or asked about buying and were offered an opt-out then: check each one, or ask them to opt in.`,
+    severity: 'Medium', contactVolume: ins.softOptIn.noPurchase, resolvedSummary: resolved('Soft opt-in gap') });
   await emitLIFix(userId, listName, { fixType: 'third_party_list', sourceRecordId: `li-thirdparty:${slug}`, presentNow: ins.thirdParty > 0,
-    description: `${ins.thirdParty.toLocaleString()} contacts on "${listName}" came from bought, rented or partner data. Under PECR they need consent that named your business.`,
+    description: `${ins.thirdParty.toLocaleString()} contacts on "${listName}" came from bought, rented or partner data. Under PECR, people at personal addresses need consent that named your business.`,
     severity: 'High', contactVolume: ins.thirdParty, resolvedSummary: resolved('Third-party data') });
   const badForm = (ins.provenance.sources || []).find(g => g.sweepFindings && g.sweepFindings.length);
   if (ins.provenance.available) await emitLIFix(userId, listName, { fixType: 'invalid_consent_mechanism', sourceRecordId: `li-source:${slug}`, presentNow: !!badForm,
@@ -977,10 +983,10 @@ export default async function handler(req, res) {
 
       // v2.0: the reveals. Opt-outs from earlier uploads, Site Sweep form findings
       // and the case library are loaded before this upload's opt-outs are saved.
-      const [optouts, sweepFindings, library] = await Promise.all([loadOptouts(userId), loadSweepFindings(userId), loadCaseLibrary()]);
+      const [optouts, sweepFindings, library, profileCtx] = await Promise.all([loadOptouts(userId), loadSweepFindings(userId), loadCaseLibrary(), loadProfileContext(userId, sector)]);
       const valueByIndex = new Map(analysis.scored.map(c => [c.originalIndex, c.commercialValue]));
       const insights = buildListInsights(mapped, {
-        mapping, consentMonths, sector, library, sweepFindings,
+        mapping, consentMonths, sector, library, sweepFindings, charity: profileCtx.sector === 'charity',
         optoutKeys: optouts.ok ? optouts.keys : null, optoutSources: optouts.sources,
         value: c => valueByIndex.get(c.originalIndex) || 0,
       });
@@ -994,7 +1000,6 @@ export default async function handler(req, res) {
       const gapData = (mapped.some(c=>c.dateAdded) && mapped.some(c=>c.lastEngagement)) ? analyseEngagementGaps(mapped) : null;
 
       // v2.1: exposure from the shared case-based engine, using the member's profile
-      const profileCtx = await loadProfileContext(userId, sector);
       const exposure = calculateListExposure(analysis, listFindings(listName, analysis, insights, consentMonths), profileCtx);
 
       // Snapshots + comparison
