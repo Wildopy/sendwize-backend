@@ -1,5 +1,9 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — _plans.js v1.0 (Dec 2026)
+// SENDWIZE — _plans.js v1.1 (Dec 2026)
+// v1.1: SENDWIZE_ADMIN_MEMBER_IDS (Memberstack member ids, comma separated)
+//   get every tool and pass the paid-plan check, without a plan. For the
+//   owner's own login: Memberstack can't add a paid plan by hand, and a
+//   free plan would let anyone who found its id add it to themselves.
 // Underscore prefix: not an endpoint. Read by _auth.js, _limits.js,
 // connections.js, profile.js and scripts/check-plans.mjs.
 //
@@ -57,6 +61,11 @@ export function planIdLists(env = process.env) {
 export function tiersOn(env = process.env) {
   const l = planIdLists(env);
   return l.starter.length > 0 || l.pro.length > 0;
+}
+
+// The owner's own logins: every tool, no plan needed
+export function isAdminMember(memberId, env = process.env) {
+  return !!memberId && ids(env.SENDWIZE_ADMIN_MEMBER_IDS).includes(memberId);
 }
 
 // Every tier plan id, so the paid-plan check counts them all
