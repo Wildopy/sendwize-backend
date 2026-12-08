@@ -27,7 +27,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { claudeFetch } from './_claude.js';
-import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
 import { fetchPage } from './_page-scan.js';
 import { runArticle28Checks } from './_processor-rules.js';
@@ -285,6 +285,7 @@ export default async function handler(req, res) {
     // Identity: the verified member id replaces any userId sent by the browser
     const auth = await requireAuth(req, res);
     if (!auth) return;
+    if (!(await requireFeature(req, res, auth, 'third_parties'))) return;
     if (!(await checkLimit(req, res, auth, 'dpa_scan'))) return;
     const { userId, vendorName, vendorRegisterId, sourceType, sourceContent } = req.body ?? {};
     if (!userId) return res.status(400).json({ error: 'userId is required' });

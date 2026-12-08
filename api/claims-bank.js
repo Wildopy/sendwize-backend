@@ -31,7 +31,7 @@
 //   Campaign, Channel, Source, SourceRecordId, Status, AddedAt, UpdatedAt,
 //   AlertsJson (long), HistoryJson (long), Evidence (long)
 // ─────────────────────────────────────────────────────────────
-import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { atFetch, fq } from './_airtable.js';
 import { checkLimit } from './_limits.js';
 import { redis, redisConfigured } from './_redis.js';
@@ -393,6 +393,8 @@ export default async function handler(req, res) {
       if (auth.kind !== 'internal') return res.status(401).json({ error: 'Not allowed' });
       return await handleMatch(req, res);
     }
+    // Claims watch is on Pro and Agency (_plans.js)
+    if (!(await requireFeature(req, res, auth, 'claims_watch'))) return;
     if (req.method === 'GET'  && action === 'list')    return await handleList(req, res);
     if (req.method === 'POST' && action === 'add')     return await handleAdd(req, res, auth);
     if (req.method === 'POST' && action === 'respond') return await handleRespond(req, res);

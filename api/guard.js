@@ -27,7 +27,8 @@
 // ─────────────────────────────────────────────────────────────
 import { randomBytes } from 'node:crypto';
 import { atFetch } from './_airtable.js';
-import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, memberTier, internalHeaders, CORS_HEADERS } from './_auth.js';
+import { allows, upgradeBody, tiersOn } from './_plans.js';
 import { redis, redisPipeline, redisConfigured, hashFromList } from './_redis.js';
 import {
   cleanBeacon, beaconCommands, dayKey, siteDayKey, sitePagesKey, siteLastKey, siteMapKey,
@@ -289,6 +290,13 @@ export default async function handler(req, res) {
       if (auth.kind !== 'internal') return res.status(401).json({ error: 'Not allowed' });
       return await handleRollup(req, res);
     }
+    // Site guard is on Pro and Agency. 'get' answers with an upgrade card in
+    // place of the guard panel, so Site sweep still opens on Starter.
+    if (req.method === 'GET' && action === 'get' && tiersOn() && auth.kind === 'member') {
+      const tier = await memberTier(auth);
+      if (!allows(tier, 'site_monitoring')) return res.json({ success: true, guard: { available: true, locked: true, upgrade: upgradeBody('site_monitoring', tier) } });
+    }
+    if (['enable', 'disable'].includes(action) && !(await requireFeature(req, res, auth, 'site_monitoring'))) return;
     if (req.method === 'POST' && action === 'enable')   return await handleEnable(req, res);
     if (req.method === 'POST' && action === 'disable')  return await handleDisable(req, res);
     if (req.method === 'GET'  && action === 'get')      return await handleGet(req, res);

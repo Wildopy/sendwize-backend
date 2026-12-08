@@ -18,7 +18,7 @@
 //   calls signed with the internal secret (silently rejected before).
 // ─────────────────────────────────────────────────────────────
 
-import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { fq } from './_airtable.js';
 
 const APP_URL  = 'https://sendwize-backend.vercel.app';
@@ -150,6 +150,8 @@ export default async function handler(req, res) {
   try {
     const auth = await requireAuth(req, res);
     if (!auth) return;
+    // Checks a campaign's suppliers: part of Third parties (Pro and Agency)
+    if (!(await requireFeature(req, res, auth, 'third_parties'))) return;
 
     // ── LIST campaigns ────────────────────────────────────────
     if (req.method === 'GET' && action === 'list') {

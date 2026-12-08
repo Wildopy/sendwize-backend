@@ -1,5 +1,9 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — _auth.js v1.1
+// SENDWIZE — _auth.js v1.2
+// v1.2: plan tiers (_plans.js). memberTier() says whether a member is on
+//   Starter, Pro or Agency; requireFeature() answers 403 upgrade_required
+//   when their plan doesn't include a tool, which the browser shows as an
+//   upgrade card. The tier plan ids also count for the paid-plan check.
 // v1.1: client workspaces for agencies. A member may send the header
 //   X-Sendwize-Workspace: <workspace id>. If the member owns that
 //   workspace (Workspaces table), every endpoint sees the workspace's own
@@ -35,11 +39,14 @@
 //   SENDWIZE_ALLOW_USERID_BYPASS (optional) 'true' on preview/dev only
 //   SENDWIZE_REQUIRE_PLAN    (optional)  'true' = members need an active paid plan (402 otherwise)
 //   SENDWIZE_PLAN_IDS        (optional)  only these Memberstack plan ids count, comma separated
+//   SENDWIZE_STARTER_PLAN_IDS, SENDWIZE_PRO_PLAN_IDS, SENDWIZE_AGENCY_PLAN_IDS
+//                            (optional)  plan tiers, see _plans.js. Unset = every tool for every member
 //
 // npm i @memberstack/admin
 // ─────────────────────────────────────────────────────────────
 import { timingSafeEqual } from 'node:crypto';
 import memberstackAdmin from '@memberstack/admin';
+import { tierFromPlanIds, tiersOn, allTierPlanIds, allows, upgradeBody } from './_plans.js';
 
 export const INTERNAL_HEADER = 'x-sendwize-internal';
 export const CORS_HEADERS = 'Content-Type, Authorization, X-Sendwize-Workspace';
@@ -160,7 +167,9 @@ export async function hasPaidPlan(memberId) {
   if (hit && Date.now() - hit.at < PLAN_CACHE_MS) return hit.ok;
   try {
     const { data } = await memberstack().members.retrieve({ id: memberId });
-    const allowed = (process.env.SENDWIZE_PLAN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+    const listed = (process.env.SENDWIZE_PLAN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+    // When SENDWIZE_PLAN_IDS is set, the Starter, Pro and Agency plans count too
+    const allowed = listed.length ? [...listed, ...allTierPlanIds()] : [];
     const ok = (data?.planConnections || []).some(pc =>
       PLAN_OK_STATUS.includes(String(pc.status || '').toUpperCase()) &&
       (!allowed.length || allowed.includes(pc.planId)));
@@ -189,6 +198,29 @@ export async function activePlanIds(memberId) {
     console.warn('[auth] plan lookup failed:', e.message);
     return null;
   }
+}
+
+// ── Plan tiers ──
+// 'starter' | 'pro' | 'agency', or null for a member with no active plan.
+// Internal and cron callers get 'agency' (everything). Dev-bypass members
+// are tiered like anyone, so tiers can be tried in Memberstack Test Mode. With
+// tiers switched off (no tier plan ids set) everyone gets 'agency'.
+export async function memberTier(auth) {
+  if (!tiersOn()) return 'agency';
+  if (!auth || auth.kind !== 'member') return 'agency';
+  return tierFromPlanIds(await activePlanIds(auth.memberId || auth.userId));
+}
+
+// Use after requireAuth for a tool that not every plan includes:
+//   if (!(await requireFeature(req, res, auth, 'claims_watch'))) return;
+// Sends 403 { code: 'upgrade_required', ... } and returns false when the
+// member's plan doesn't include it.
+export async function requireFeature(req, res, auth, feature) {
+  if (!tiersOn() || !auth || auth.kind !== 'member') return true;
+  const tier = await memberTier(auth);
+  if (allows(tier, feature)) return true;
+  res.status(403).json(upgradeBody(feature, tier));
+  return false;
 }
 
 // The member's sign-in email, and whether Memberstack has confirmed they

@@ -62,7 +62,7 @@ import { claudeFetch } from './_claude.js';
 import { createHash } from 'node:crypto';
 import { gatherRecords, buildChecklist, readinessScore, readinessLabel, backgroundChecks, representations, STATUS_WEIGHT, findTrigger, fineModel, fineFrom } from './_readiness.js';
 import { atFetch } from './_airtable.js';
-import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
 import { transferPosition, ICO_REGISTER_NOTE, sweepTrackers, trackerMatchesVendor, applySweepEvidence } from './_processor-rules.js';
 import { isHidden } from './_third-parties.js';
@@ -1919,6 +1919,14 @@ async function handleDossierToggleMonitoring(req, res) {
 // Reference data with no customer information
 const PUBLIC_ACTIONS = ['vendors', 'violations', 'cron-status'];
 // Server-to-server only: never callable from a browser
+// Third parties and Regulator rehearsal actions, by the plan feature they need
+const PLAN_FEATURE = {
+  'register': 'third_parties', 'partner-register': 'third_parties', 'affiliate-register': 'third_parties',
+  'vendor-watch': 'third_parties', 'relationship-watch': 'third_parties', 'marketing-check': 'third_parties',
+  'consent-check': 'third_parties', 'competitor-watch': 'third_parties', 'competitor-intelligence': 'third_parties',
+  'sector-intelligence': 'third_parties',
+  'simulation-run': 'rehearsal', 'simulation-recheck': 'rehearsal',
+};
 const INTERNAL_ACTIONS = ['send-alert', 'backfill-processor-fixes', 'sweep-trackers'];
 
 // Actions that read, update or delete one customer record by id
@@ -1966,6 +1974,8 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'Not allowed', code: 'internal_only' });
     }
     if (!(await assertRecordOwnership(req, res, auth))) return;
+    // Tools that are on Pro and Agency only (_plans.js)
+    if (PLAN_FEATURE[action] && !(await requireFeature(req, res, auth, PLAN_FEATURE[action]))) return;
 
     if (action === 'report'                  && req.method === 'GET')                       return await handleReport(req, res);
     if (action === 'vendors'                 && req.method === 'GET')                       return await handleVendors(req, res);

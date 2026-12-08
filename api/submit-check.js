@@ -77,7 +77,7 @@ import { extractClaims } from './_claims-bank.js';
 import { buildSignoffSummary, parseOfferEnd, complaintPrompt, newToken, hashToken, isToken, SIGNOFF_DAYS } from './_signoff.js';
 import { sendEmail, emailLayout, escHtml, memberEmail, isEmail } from './_email.js';
 import { atFetch } from './_airtable.js';
-import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
 import { verifiedDomains, splitWatchable } from './_owned-domains.js';
 import { scanCampaignPages, serialiseScan, describeScan, activePageFindings, fetchPage } from './_page-scan.js';
@@ -1779,6 +1779,8 @@ async function handleDefenceComplaint(req, res) {
 }
 
 // ── ROUTER ────────────────────────────────────────────────────
+const DEFENCE_ACTIONS = ['defence-assemble', 'defence-scan-pages', 'defence-approve', 'defence-add-event', 'signoff-request', 'signoff-cancel', 'offer-end', 'defence-complaint',
+  'dossier-create', 'dossier-list', 'dossier-save', 'dossier-get', 'dossier-submit'];
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin',  '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1792,6 +1794,8 @@ export default async function handler(req, res) {
     // v5.5 — the approver's link: authorised by its token, not a login
     if (req.method === 'POST' && action === 'signoff-view')   return await handleSignoffView(req, res);
     if (req.method === 'POST' && action === 'signoff-decide') return await handleSignoffDecide(req, res);
+    // Campaign Defence (with named sign-off) is on Pro and Agency (_plans.js)
+    if (DEFENCE_ACTIONS.includes(action) && !(await requireFeature(req, res, auth, 'campaign_defence'))) return;
     if (action === 'defence-complaint' && !(await checkLimit(req, res, auth, 'copy_scan'))) return;
     if (['defence-assemble','defence-scan-pages','check'].includes(action) && !(await checkLimit(req, res, auth, action === 'check' ? 'copy_scan' : 'campaign_build'))) return;
     // Campaign Defence (v5.1 / v5.2)

@@ -13,6 +13,8 @@
 .sw-nt:hover,.sw-nt:focus-visible{background:#fff;border-color:#f1d9c4;box-shadow:0 10px 24px rgba(234,115,23,.14);transform:translateY(-3px);outline:none}
 .sw-nt:hover::after,.sw-nt:focus-visible::after{transform:scaleX(1)}
 .sw-nt:hover::before,.sw-nt:focus-visible::before{background:var(--o);width:30px}
+.sw-nt-lock .sw-nt-l,.sw-nt-lock .sw-nt-d{color:#8a867e}
+.sw-nt-plan{display:inline-block;vertical-align:1px;margin-left:4px;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--o);background:#fdf1e7;border-radius:99px;padding:2px 6px;opacity:1}
 @keyframes swNtIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes swNtPing{0%,100%{background:#e4ded5;width:18px;box-shadow:0 0 0 0 rgba(234,115,23,0)}35%{background:var(--o);width:30px;box-shadow:0 0 10px 1px rgba(234,115,23,.45)}}
 @keyframes swBarLight{from{background-position:120% 0}to{background-position:-20% 0}}

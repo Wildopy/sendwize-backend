@@ -1,5 +1,7 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — connections.js v1.1 (Dec 2026)
+// SENDWIZE — connections.js v1.2 (Dec 2026)
+// v1.2: plan tiers. Starter connects one email platform at a time (403
+//       upgrade_required for a second); status says how many the plan allows.
 // v1.1: drafts-all (every platform in one list), list names on draft,
 //       presend (the list and linked pages, with one call for the send)
 // Connect Klaviyo or Mailchimp with a read-only API key (HubSpot with a
@@ -45,7 +47,8 @@
 // ─────────────────────────────────────────────────────────────
 
 import { atFetch } from './_airtable.js';
-import { requireAuth, requireInternal, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireInternal, memberTier, CORS_HEADERS } from './_auth.js';
+import { connectionCap, upgradeBody, tiersOn } from './_plans.js';
 import { checkLimit } from './_limits.js';
 import { PROVIDERS, sealKey, openKey, maskKey, responseSummary, draftOrder } from './_esp.js';
 import { sendCall } from './_send-call.js';
@@ -97,12 +100,24 @@ async function keyFor(userId, provider) {
   return key;
 }
 
-async function handleConnect(req, res, userId) {
+async function handleConnect(req, res, userId, auth) {
   const provider = providerOf(req.body?.provider);
   const P = PROVIDERS[provider];
   const key = String(req.body?.apiKey || '').trim();
   if (!key) return res.status(400).json({ error: `Paste your ${P.name} API key.` });
   if (!P.checkFormat(key)) return res.status(400).json({ error: `That doesn't look like a ${P.name} API key. ${P.keyHint}` });
+  // Plan cap: Starter connects one platform (replacing its own key is fine)
+  if (tiersOn()) {
+    const tier = await memberTier(auth);
+    const cap = connectionCap(tier);
+    let others = [];
+    try { others = (await findAll(userId)).filter(x => x.fields.Provider !== provider); } catch (e) { if (!e.setup) throw e; }
+    if (others.length >= cap) {
+      const names = others.map(x => PROVIDERS[x.fields.Provider]?.name || x.fields.Provider).join(' and ');
+      return res.status(403).json({ ...upgradeBody('connections', tier),
+        error: `Your plan connects ${cap} email platform${cap === 1 ? '' : 's'}, and ${names} is already connected. Disconnect it first, or move to Pro to connect all three.` });
+    }
+  }
   const { account } = await P.verify(key);
 
   const c = ctx();
@@ -266,10 +281,11 @@ export default async function handler(req, res) {
     if (!userId) return res.status(400).json({ error: 'Missing userId' });
 
     if (req.method === 'GET' && action === 'status') {
-      try { return res.json({ success: true, connections: (await findAll(userId)).map(view) }); }
+      const cap = tiersOn() ? connectionCap(await memberTier(auth)) : 3;
+      try { return res.json({ success: true, connections: (await findAll(userId)).map(view), cap }); }
       catch (e) { if (e.setup) return res.json({ success: true, connections: [], setupRequired: true }); throw e; }
     }
-    if (req.method === 'POST' && action === 'connect') return await handleConnect(req, res, userId);
+    if (req.method === 'POST' && action === 'connect') return await handleConnect(req, res, userId, auth);
     if (req.method === 'POST' && action === 'disconnect') return await handleDisconnect(req, res, userId);
 
     if (req.method === 'GET' && action === 'lists') {

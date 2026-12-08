@@ -312,6 +312,12 @@ function renderGuard(){
   if(!G||G_DOMAIN!==S.domain){loadGuard();return;}
   const d=document.createElement('div');d.id='swGuard';d.className='card gd view';
   if(!G.available){d.innerHTML=`<div class="card-t">Site guard</div><div class="card-s" style="margin:0">Always-on monitoring isn't switched on for Sendwize yet. It will appear here when it is.</div>`;placeGuard(d);return;}
+  if(G.locked){
+    // Site guard is on Pro and Agency: the sweep itself stays on every plan
+    d.innerHTML=`<div class="gd-h"><div><div class="card-t">Keep watching every page with Site guard</div><div class="card-s" style="margin:0">This sweep checked ${num((S.sweep?.pages||[]).length||0)} pages once. Site guard watches real visits to every page, every day, and monthly re-sweeps catch new gaps. Both come with ${E(G.upgrade?.needsName||'Pro')}.</div></div><span class="gd-pill gd-off">${E(G.upgrade?.needsName||'Pro')}</span></div>
+    <button class="btn btn-o" onclick="window.SW&&SW.showUpgrade(G.upgrade)">See what ${E(G.upgrade?.needsName||'Pro')} adds →</button>`;
+    placeGuard(d);return;
+  }
   if(!G.enabled){
     d.innerHTML=`<div class="gd-h"><div><div class="card-t">Keep watching every page with Site guard</div><div class="card-s" style="margin:0">This sweep checked ${num((S.sweep?.pages||[]).length||0)} pages once. Site guard watches real visits to every page, every day: checkout, account pages, A/B tests. You'll see it here, and on your dashboard, when a tag starts firing before consent, a "was" price goes stale or your banner stops working, and fixes close themselves once real visits confirm them.</div></div><span class="gd-pill gd-off">Off</span></div>
     <div class="gd-grid"><div class="gd-tile"><b>1 line</b><span>of script, like Google Analytics</span></div><div class="gd-tile"><b>No personal data</b><span>No cookies set, no visitor ids, nothing stored on the device</span></div><div class="gd-tile"><b>Consent rate</b><span>See how many visits you can actually measure</span></div></div>

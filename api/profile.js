@@ -1,5 +1,7 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — profile.js v6.7
+// SENDWIZE — profile.js v6.8
+// v6.8: GET ?action=plan says which plan the member is on and which tools
+//       it leaves locked (_plans.js), for the dashboard and upgrade cards.
 // v6.7: house rules. GET ?action=house-rules returns the business's own
 //       rules for the copy checker; POST ?action=house-rules saves them
 //       (body { houseRules: { banned, disclaimers, approved, notes } },
@@ -20,7 +22,8 @@
 //       All other code identical to v6.2.
 // ─────────────────────────────────────────────────────────────
 import { atFetch } from './_airtable.js';
-import { requireAuth, CORS_HEADERS } from './_auth.js';
+import { requireAuth, memberTier, CORS_HEADERS } from './_auth.js';
+import { planView } from './_plans.js';
 import { bandFromTurnover, BAND_LABELS, CONSENT_RECORDS, profileGaps } from './_exposure.js';
 import { cleanHouseRules, parseHouseRules } from './_house-rules.js';
 
@@ -36,11 +39,12 @@ export default async function handler(req, res) {
   // Identity: the verified member id replaces any userId sent by the browser
   const auth = await requireAuth(req, res, { allowUnpaid: true });
   if (!auth) return;
+  if (req.method === 'GET'  && action === 'plan')   return res.json({ success: true, plan: planView(await memberTier(auth)) });
   if (req.method === 'GET'  && action === 'get')    return handleGet(req, res);
   if (req.method === 'POST' && action === 'save')   return handleSave(req, res);
   if (req.method === 'POST' && action === 'streak') return handleStreak(req, res);
   if (action === 'house-rules' && (req.method === 'GET' || req.method === 'POST')) return handleHouseRules(req, res);
-  return res.status(400).json({ error: 'Unknown action. Use ?action=get|save|streak|house-rules' });
+  return res.status(400).json({ error: 'Unknown action. Use ?action=get|save|streak|house-rules|plan' });
 }
 
 function hdrs(token) {

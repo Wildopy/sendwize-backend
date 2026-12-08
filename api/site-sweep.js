@@ -84,7 +84,7 @@
 import { promises as dns } from 'node:dns';
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { atFetch } from './_airtable.js';
-import { requireAuth, internalHeaders, CORS_HEADERS, memberLogin } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, CORS_HEADERS, memberLogin } from './_auth.js';
 import { sendEmail, emailLayout, escHtml, isEmail } from './_email.js';
 import { checkLimit } from './_limits.js';
 import { fetchPage, extractSignals, extractLinks, isSafePublicUrl, resolvesPublic } from './_page-scan.js';
@@ -1079,6 +1079,9 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && action === 'email-link') return await handleEmailLink(req, res, auth);
     if (req.method === 'POST' && action === 'send-steps') return await handleSendSteps(req, res, auth);
     if (req.method === 'POST' && action === 'run')    return await handleRun(req, res, auth);
+    // A sweep stays open to every plan (and free for prospects); the monthly
+    // re-sweep is on Pro and Agency, with Site guard. Turning it off is always allowed.
+    if (req.method === 'POST' && action === 'cadence' && req.body?.cadence === 'monthly' && !(await requireFeature(req, res, auth, 'site_monitoring'))) return;
     if (req.method === 'POST' && action === 'cadence') return await handleCadence(req, res);
     if (action === 'scheduled') {
       if (auth.kind !== 'internal') return res.status(401).json({ error: 'Not allowed', code: 'internal_only' });

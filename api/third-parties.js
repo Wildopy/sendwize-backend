@@ -53,7 +53,7 @@
 // Not legal advice.
 // ─────────────────────────────────────────────────────────────
 import { atFetch } from './_airtable.js';
-import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { fetchPage, htmlToText } from './_page-scan.js';
 import { profileContext, profileGaps } from './_exposure.js';
 import { trackerMatchesVendor, sweepTrackers } from './_processor-rules.js';
@@ -716,6 +716,8 @@ export default async function handler(req, res) {
       if (auth.kind !== 'internal') return res.status(403).json({ error: 'Not allowed', code: 'internal_only' });
       return await handleRecheck(req, res);
     }
+    // Third parties is on Pro and Agency (_plans.js)
+    if (!(await requireFeature(req, res, auth, 'third_parties'))) return;
     const userId = req.method === 'GET' ? req.query.userId : req.body?.userId;
     if (!userId) return res.status(400).json({ error: 'userId required' });
     if (action === 'load' && req.method === 'GET') return await handleLoad(req, res, userId);

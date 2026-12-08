@@ -1,5 +1,8 @@
 /* ─────────────────────────────────────────────────────────────
-   SENDWIZE: sw-dashboard.js v1.9  (browser)
+   SENDWIZE: sw-dashboard.js v2.0  (browser)
+   v2.0: plan tiers. Tools the member's plan doesn't include show a small
+     plan label, and open an upgrade card (sw-auth.js) instead of the tool.
+     The campaigns panel offers Campaign Defence instead of loading it.
    v1.9: legal review. ICO findings with no published fine show
      "Reprimand" and the usual outcome instead of a £ figure; the CMA tile
      is labelled as the legal maximum, and its published fines as after
@@ -76,6 +79,15 @@
       { k: 'simulator', l: 'Regulator simulator', u: '/ico-simulator.html',     d: 'Rehearse an ICO, ASA or CMA investigation', s: 'Rehearse an investigation' },
     ] },
   ];
+  // Tools that not every plan includes (api/_plans.js feature keys)
+  var TOOL_FEATURE = { defence: 'campaign_defence', vendor: 'third_parties', simulator: 'rehearsal' };
+  var PLAN = null;
+  function locked(f) { return !!(f && PLAN && PLAN.tiersOn && (PLAN.locked || []).indexOf(f) !== -1); }
+  function upgrade(f) {
+    var info = (PLAN && PLAN.features && PLAN.features[f]) || {};
+    if (window.SW && SW.showUpgrade) SW.showUpgrade({ feature: f, featureName: info.name, line: info.line, needs: info.needs, needsName: info.needsName, tierName: PLAN && PLAN.tierName });
+  }
+
   // Which page re-runs the check that raised a fix (verified fixes get full credit)
   var TOOL_PAGE = {
     'ai checker': '/ai-checker.html', 'ai-checker': '/ai-checker.html', 'copy': '/ai-checker.html',
@@ -291,8 +303,11 @@
   }
 
   async function load() {
+    // The plan decides which tools show a plan label; read alongside the dashboard
+    var planP = window.SW && SW.plan ? SW.plan() : Promise.resolve(null);
     try {
       D = await api('/api/dashboard?userId=' + encodeURIComponent(userId));
+      PLAN = await planP;
     } catch (e) {
       root.innerHTML = '<div class="sw-err">Could not load your dashboard: ' + esc(e.message) + '. <a class="sw-link" href="#" data-act="reload">Try again</a></div>';
       return;
@@ -407,8 +422,10 @@
     var i = 0;
     return '<nav class="sw-tools" aria-label="Tools">' + TOOL_GROUPS.map(function (g) {
       return g.tools.map(function (t) {
-        return '<button class="sw-nt" style="--i:' + (i++) + '" data-act="tool" data-u="' + esc(t.u) + '" title="' + esc(g.l + ': ' + t.d) + '">' +
-          '<span class="sw-nt-l">' + esc(t.l) + '</span><span class="sw-nt-d">' + esc(t.s || t.d) + '</span></button>';
+        var f = TOOL_FEATURE[t.k], lock = locked(f);
+        var need = lock && PLAN.features && PLAN.features[f] ? PLAN.features[f].needsName : '';
+        return '<button class="sw-nt' + (lock ? ' sw-nt-lock' : '') + '" style="--i:' + (i++) + '" ' + (lock ? 'data-act="upgrade" data-f="' + esc(f) + '"' : 'data-act="tool" data-u="' + esc(t.u) + '"') + ' title="' + esc(g.l + ': ' + t.d + (lock ? ' (' + need + ' plan)' : '')) + '">' +
+          '<span class="sw-nt-l">' + esc(t.l) + (lock ? ' <span class="sw-nt-plan">' + esc(need) + '</span>' : '') + '</span><span class="sw-nt-d">' + esc(t.s || t.d) + '</span></button>';
       }).join('');
     }).join('') + '</nav>';
   }
@@ -927,6 +944,12 @@
 
   async function loadCampaigns() {
     var el = $('#sw-camps');
+    if (!el) return;
+    if (locked('campaign_defence')) {
+      el.className = '';
+      el.innerHTML = '<div class="sw-empty">Campaign Defence keeps each campaign\'s sign-off and evidence in one place. It comes with ' + esc((PLAN.features.campaign_defence || {}).needsName || 'Pro') + '. <button class="sw-link" data-act="upgrade" data-f="campaign_defence">See what it adds</button></div>';
+      return;
+    }
     try {
       var d = await api('/api/submit-check?action=dossier-list&limit=6&userId=' + encodeURIComponent(userId));
       var ds = d.dossiers || [];
@@ -1262,6 +1285,7 @@
     var fx = t.closest('.sw-fx'), id = t.getAttribute('data-id') || (fx && fx.getAttribute('data-id'));
     switch (a) {
       case 'tool': go(t.getAttribute('data-u')); break;
+      case 'upgrade': upgrade(t.getAttribute('data-f')); break;
       case 'reload': ev.preventDefault(); load(); break;
       case 'why': why(id); break;
       case 'close': closeLayers(); break;
