@@ -97,7 +97,7 @@ export function guessIssue(v) {
 const SEV = ['low', 'medium', 'high', 'critical'];
 const DISGUISE = /\b(dressed up|presented|disguised|posing|pretend\w*|imperson\w*|masquerad\w*) as\b|\b(parcel|delivery|account|security) (notice|notification|alert|update)\b|\bmislead\w* about who\b/i;
 // Citations from the sector packs in _rulebook.js: kept as the model gave them
-const SECTOR_CITE = /\b(FCA|COBS|CONC|ICOBS|MCOB|PRIN|FSMA|FG24|Human Medicines|HMR|MHRA|ABPI|MDR|UKGC|LCCP|Gambling Act|NHC|1924\/2006|1223\/2009|Cosmetics Reg|Tobacco|Ofcom|Tenant Fees|Package Travel|Fundraising|BPRs?|Consumer Rights Act|Consumer Contracts|Price Marking|Health and Care Act|CAP Code (1[2-9]|2[0-2])\b|CAP Code section (5|8|1[1-9]|2[0-2])\b)/i;
+const SECTOR_CITE = /\b(FCA|COBS|CONC|ICOBS|MCOB|PRIN|FSMA|FG24|Human Medicines|HMR|MHRA|ABPI|MDR|UKGC|LCCP|Gambling Act|NHC|1924\/2006|1223\/2009|Cosmetics Reg|Tobacco|Ofcom|Tenant Fees|Package Travel|Fundraising|BPRs?|Consumer Rights Act|Consumer Contracts|Companies Act|Price Marking|Health and Care Act|CAP Code (1[2-9]|2[0-2])\b|CAP Code section (5|8|1[1-9]|2[0-2])\b)/i;
 const rank = s => SEV.indexOf(String(s || '').toLowerCase());
 const evidence = (issue_type, regulation, issue, location, recommendation) =>
   ({ regulation, severity: 'high', issue, location, recommendation, requiresEvidence: true, issue_type });
@@ -128,6 +128,8 @@ export function reviewFindings(aiFindings, facts, { contentKind = 'marketing', c
     // The rule a finding is shown under comes from a checked list, not the model,
     // unless the model cited a sector rule from the rulebook (FCA, medicines, gambling...)
     if (ISSUES[t].cite && !v._fromContext && !SECTOR_CITE.test(String(raw.regulation || ''))) v.regulation = ISSUES[t].cite;
+    // "Other" has no checked rule: show none rather than an unchecked one (legal review, Dec 2026)
+    else if (t === 'other' && !v._fromContext && !SECTOR_CITE.test(String(raw.regulation || ''))) v.regulation = '';
 
     // A service message (order, delivery, account) isn't marketing: no opt-out or consent rules
     if (contentKind === 'service' && ['opt_out_missing', 'consent_basis', 'third_party_consent'].includes(t)) continue;

@@ -105,6 +105,7 @@ async function askClaude(fix, profile) {
 async function assessAndStore(rec, profile) {
   const fix = formatFixRecord(rec, profile.revenueBand, profile.sector, profile.inputs);
   if (fix.exposure?.category !== 'ICO') return { fixId: rec.id, skipped: 'not an ICO finding' };
+  if (fix.exposure?.noFine) return { fixId: rec.id, skipped: 'no published fine for this issue' };
   const assessment = await askClaude(fix, profile);
   const hash = evidenceHash(fix, bandSector(profile));
   const r = await atFetch(`${base()}/Compliance_Fixes/${rec.id}`, {
@@ -160,8 +161,8 @@ function explain(rec, profile) {
     exposure: e,
     assessment: fix.assessment,
     assessmentStale: fix.assessmentStale,
-    canAssess: e.category === 'ICO',
-    tips: e.category === 'ICO' ? reductionTips(e) : [],
+    canAssess: e.category === 'ICO' && !e.noFine,
+    tips: e.category === 'ICO' && !e.noFine ? reductionTips(e) : [],
     campaignInputs: fix.campaignInputs || null,
     assumptions: e.marketingCost ? COMMERCIAL_ASSUMPTIONS : null,
     profile: { revenueBand: profile.revenueBand, sector: profile.sector, inputs: profile.inputs },

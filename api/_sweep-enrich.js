@@ -85,6 +85,7 @@ export function costFor(fixType, { revenueBand = null, sector = null } = {}) {
   const range = RANGE_OF[fixType] || fixType;
   const e = buildExposureForFix(range, revenueBand || 'under_1m', null, null, sector);
   const size = revenueBand ? BAND_LABELS[normaliseBand(revenueBand)] : null;
+  if (e.category === 'ICO' && e.noFine) return { regulator: 'ICO', noFine: true, label: e.outcome };
   if (e.category === 'ICO') {
     if (!revenueBand) return { regulator: 'ICO', label: 'Add your turnover in your business profile to see a £ figure for this.', needsProfile: true };
     return { regulator: 'ICO', low: e.realisticLow, high: e.realisticHigh, label: `${money(e.realisticLow)} to ${money(e.realisticHigh)}, from comparable published ICO fines for a business your size (${size})` };

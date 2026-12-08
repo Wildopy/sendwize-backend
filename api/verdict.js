@@ -187,7 +187,6 @@ const LEGAL_RED = [
   ['opted_out', 'unsubscribed or opted out'],
   ['not_subscribed', 'never subscribed'],
   ['third_party', 'from bought or partner data'],
-  ['soft_optin_no_purchase', 'on soft opt-in but never bought'],
   ['consent_expired', 'past your consent period'],
 ];
 function listRules(list, hold, fix, ok) {

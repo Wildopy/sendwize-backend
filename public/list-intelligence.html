@@ -1157,7 +1157,7 @@ function renderPerformanceLayer(d){
 }
 // ── v2.0: the reveals ──────────────────────────────────────────
 var rowFlagMap=null; // originalIndex -> [band, reasons]
-var REASON_LABELS={invalid:'Invalid email',disposable:'Disposable address',opted_out:'Unsubscribed or complained',leak:'Opted out earlier, active here',bounced:'Bounced or cleaned',not_subscribed:'Never subscribed',third_party:'Bought or partner data',soft_optin_no_purchase:'Soft opt-in, never bought',consent_expired:'Past your consent period',consent_expiring:'Consent ends within 90 days',dormant:'No engagement in 12 months',unknown_basis:'Consent basis not recorded',no_signup_record:'No sign-up record',role_based:'Role address',typo_domain:'Likely typo domain'};
+var REASON_LABELS={invalid:'Invalid email',disposable:'Disposable address',opted_out:'Unsubscribed or complained',leak:'Opted out earlier, active here',bounced:'Bounced or cleaned',not_subscribed:'Never subscribed',third_party:'Bought or partner data',soft_optin_no_purchase:'Soft opt-in, no sale on record',company_address:'Company address: check consent rules',consent_expired:'Past your consent period',consent_expiring:'Consent ends within 90 days',dormant:'No engagement in 12 months',unknown_basis:'Consent basis not recorded',no_signup_record:'No sign-up record',role_based:'Role address',typo_domain:'Likely typo domain'};
 function insPct(n,t){return t>0?Math.round(n/t*100):0;}
 function fmtDateShort(x){var t=new Date(x);return isNaN(t)?String(x||''):t.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
 function renderInsights(d){

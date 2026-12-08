@@ -58,9 +58,9 @@ export function listAlerts(checks, now = Date.now()) {
       const dGreen = (b.realList?.green || 0) - (a.realList?.green || 0);
       if (Math.abs(dGreen) >= 10) alerts.push({ kind: 'list_change', severity: dGreen > 0 ? 'green' : 'amber', list,
         text: `"${list}" has ${fmt(Math.abs(dGreen))} ${dGreen > 0 ? 'more' : 'fewer'} contacts you can safely market than at your previous upload.` });
-      for (const [code, label] of [['leak', 'people who unsubscribed elsewhere'], ['third_party', 'bought or partner contacts'], ['soft_optin_no_purchase', 'soft opt-in contacts who never bought']]) {
+      for (const [code, label] of [['leak', 'people who unsubscribed elsewhere'], ['third_party', 'bought or partner contacts'], ['soft_optin_no_purchase', 'soft opt-in contacts with no sale on record']]) {
         const was = a.reasonCounts?.[code] || 0, is = b.reasonCounts?.[code] || 0;
-        if (is > was) alerts.push({ kind: 'new_' + code, severity: 'red', list, count: is - was,
+        if (is > was) alerts.push({ kind: 'new_' + code, severity: code === 'soft_optin_no_purchase' ? 'amber' : 'red', list, count: is - was,
           text: `${fmt(is - was)} new ${label} appeared on "${list}" since the previous upload. Check how they got in.` });
       }
     }

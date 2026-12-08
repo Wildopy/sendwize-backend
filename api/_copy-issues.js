@@ -1,5 +1,8 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE: _copy-issues.js  v1.0
+// SENDWIZE: _copy-issues.js  v1.1
+// v1.1 (8 Dec 2026, legal review): a checked citation for every issue
+//   except "other", which now shows none rather than the AI's own.
+//   Fake reviews cite CAP 3.44 as well as 3.45.
 // One list of the specific issues a piece of copy can raise, used three
 // ways so they always agree:
 //   1. the AI must label every finding with one of these (ISSUE_IDS),
@@ -21,7 +24,7 @@
 export const ISSUES = {
   opt_out_missing:      { label: 'No way to opt out',                    fixType: 'missing_unsubscribe',            caseable: false, single: true, cite: 'PECR Reg 23 (valid opt-out address); Reg 22(3) for soft opt-in' },
   sender_hidden:        { label: 'Sender disguised or hidden',           fixType: 'concealed_sender',               caseable: true,  single: true, cite: 'PECR Reg 23' },
-  sender_details:       { label: 'Sender name or address missing',       fixType: 'missing_address',                caseable: false, single: true },
+  sender_details:       { label: 'Sender name or address missing',       fixType: 'missing_address',                caseable: false, single: true, cite: 'PECR Reg 23 / CAP Code 10.7' },
   consent_basis:        { label: 'Consent or soft opt-in',               fixType: 'no_consent',                     caseable: true,  single: true, cite: 'PECR Reg 22' },
   third_party_consent:  { label: 'Consent given to someone else',        fixType: 'third_party_list',               caseable: true,  single: true, cite: 'PECR Reg 22 / UK GDPR Art 7' },
   fake_urgency:         { label: 'Time pressure that may not be real',   fixType: 'fake_urgency',                   caseable: true, cite: 'CAP Code 3.30 / DMCCA 2024 Sch 20' },
@@ -35,23 +38,23 @@ export const ISSUES = {
   comparative_claim:    { label: 'Comparison with competitors',          fixType: 'misleading_claim',               caseable: true, cite: 'CAP Code 3.7 / 3.33' },
   performance_claim:    { label: 'What the product does or proves',      fixType: 'misleading_claim',               caseable: true, cite: 'CAP Code 3.7' },
   green_claim:          { label: 'Environmental claim',                  fixType: 'misleading_claim',               caseable: true, cite: 'CAP Code 11.1 / 11.3' },
-  health_claim:         { label: 'Health or nutrition claim',            fixType: 'unauthorised_health_claim',      caseable: true },
-  medicinal_claim:      { label: 'Claims to treat or cure',              fixType: 'unauthorised_health_claim',      caseable: true },
+  health_claim:         { label: 'Health or nutrition claim',            fixType: 'unauthorised_health_claim',      caseable: true, cite: 'CAP Code 15.1' },
+  medicinal_claim:      { label: 'Claims to treat or cure',              fixType: 'unauthorised_health_claim',      caseable: true, cite: 'CAP Code 12.6 / 12.7' },
   review_claim:         { label: 'Ratings, reviews or testimonials',     fixType: 'misleading_testimonial',         caseable: true, cite: 'CAP Code 3.44-3.47 / DMCCA 2024 Sch 20' },
-  incentivised_review:  { label: 'Rewarding or faking reviews',          fixType: 'misleading_testimonial',         caseable: true, cite: 'CAP Code 3.45 / DMCCA 2024 Sch 20' },
+  incentivised_review:  { label: 'Rewarding or faking reviews',          fixType: 'misleading_testimonial',         caseable: true, cite: 'CAP Code 3.44 / 3.45 / DMCCA 2024 Sch 20' },
   hidden_ad:            { label: 'Ad not labelled as an ad',             fixType: 'undisclosed_ad',                 caseable: true, cite: 'CAP Code 2.1 / 2.3 / DMCCA 2024 Sch 20' },
-  disguised_marketing:  { label: 'Marketing dressed up as something else', fixType: 'concealed_sender',             caseable: true },
-  prize_promotion:      { label: 'Prize draw or competition',            fixType: 'missing_terms',                  caseable: true },
-  subscription_terms:   { label: 'Subscription or renewal terms',        fixType: 'missing_terms',                  caseable: true },
-  credential_claim:     { label: 'Awards, memberships or origin',        fixType: 'misleading_claim',               caseable: true },
-  restricted_product:   { label: 'Alcohol, gambling, HFSS or medicines',  fixType: 'asa_liability',                  caseable: true },
-  financial_promotion:  { label: 'Financial promotion rules',            fixType: 'misleading_claim',               caseable: true },
+  disguised_marketing:  { label: 'Marketing dressed up as something else', fixType: 'concealed_sender',             caseable: true, cite: 'CAP Code 2.1 / 2.3 / 2.4 / DMCCA 2024 Sch 20' },
+  prize_promotion:      { label: 'Prize draw or competition',            fixType: 'missing_terms',                  caseable: true, cite: 'CAP Code 8.17 / 8.28; Gambling Act 2005 if entry is paid' },
+  subscription_terms:   { label: 'Subscription or renewal terms',        fixType: 'missing_terms',                  caseable: true, cite: 'CAP Code 3.9 / 3.10; DMCCA 2024 Part 4 Ch 2 from Jan 2027' },
+  credential_claim:     { label: 'Awards, memberships or origin',        fixType: 'misleading_claim',               caseable: true, cite: 'CAP Code 3.52 / 3.53' },
+  restricted_product:   { label: 'Alcohol, gambling, HFSS or medicines',  fixType: 'asa_liability',                  caseable: true, cite: 'CAP Code sections 12, 15, 16 and 18' },
+  financial_promotion:  { label: 'Financial promotion rules',            fixType: 'misleading_claim',               caseable: true, cite: 'FSMA 2000 s.21 / CAP Code 14.1-14.5' },
   harm_offence:         { label: 'Offensive or harmful content',         fixType: 'asa_liability',                  caseable: true, cite: 'CAP Code 4.1' },
-  vulnerable_audience:  { label: 'Children or vulnerable people',        fixType: 'asa_liability',                  caseable: true },
-  privacy_transparency: { label: 'Privacy information',                  fixType: 'no_privacy_policy',              caseable: false },
-  tracking_consent:     { label: 'Tracking or browsing data',            fixType: 'invalid_consent_mechanism',      caseable: false },
-  house_rule:           { label: 'Your house rules',                     fixType: null,                             caseable: false },
-  not_marketing:        { label: 'Not recognisable as marketing',        fixType: null,                             caseable: false, single: true },
+  vulnerable_audience:  { label: 'Children or vulnerable people',        fixType: 'asa_liability',                  caseable: true, cite: 'CAP Code 5.1 / 5.2 / 5.4.2' },
+  privacy_transparency: { label: 'Privacy information',                  fixType: 'no_privacy_policy',              caseable: false, cite: 'UK GDPR Art 13 / 14; CAP Code 10.2' },
+  tracking_consent:     { label: 'Tracking or browsing data',            fixType: 'invalid_consent_mechanism',      caseable: false, cite: 'PECR Reg 6' },
+  house_rule:           { label: 'Your house rules',                     fixType: null,                             caseable: false, cite: 'Your house rule (not a legal requirement)' },
+  not_marketing:        { label: 'Not recognisable as marketing',        fixType: null,                             caseable: false, single: true, cite: 'CAP Code 2.1 / 2.2' },
   other:                { label: 'Other',                                fixType: null,                             caseable: false },
 };
 export const ISSUE_IDS = Object.keys(ISSUES);
