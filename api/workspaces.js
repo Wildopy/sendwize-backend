@@ -23,6 +23,7 @@
 //   SENDWIZE_MAX_WORKSPACES   clients per member (default 10)
 // ─────────────────────────────────────────────────────────────
 import { randomBytes } from 'node:crypto';
+import { setCors } from './_cors.js';
 import { atFetch, fq } from './_airtable.js';
 import { requireAuth, CORS_HEADERS, isWorkspaceId, activePlanIds, memberTier, forgetWorkspace } from './_auth.js';
 import { allows, upgradeBody, tiersOn } from './_plans.js';
@@ -66,7 +67,7 @@ async function findOwned(memberId, id) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

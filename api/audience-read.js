@@ -38,6 +38,7 @@ const BASE_ID = process.env.BASE_ID;
 const AT_TOKEN = process.env.AIRTABLE_TOKEN;
 const AT_BASE = `https://api.airtable.com/v0/${BASE_ID}`;
 import { claudeFetch } from './_claude.js';
+import { setCors } from './_cors.js';
 import { smartDetect, smartValidate } from './_smart-import.js';
 import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
@@ -1238,7 +1239,7 @@ function applyAudienceAnalysisScope(detection, mapping, rows) {
 // MAIN HANDLER
 // ─────────────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

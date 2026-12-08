@@ -29,6 +29,7 @@
 // missing, the verdict is still returned with saved:false.
 // ─────────────────────────────────────────────────────────────
 import crypto from 'crypto';
+import { setCors } from './_cors.js';
 import { atFetch, fq } from './_airtable.js';
 import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { scanCampaignPages, isSafePublicUrl } from './_page-scan.js';
@@ -219,7 +220,7 @@ function describe(verdict, hold, fix) {
 const fingerprint = obj => crypto.createHash('sha256').update(JSON.stringify(obj)).digest('hex');
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

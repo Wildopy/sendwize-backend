@@ -31,6 +31,7 @@
 // not needed for first paint).
 // ─────────────────────────────────────────────────────────────
 import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
+import { setCors } from './_cors.js';
 import { atFetch } from './_airtable.js';
 import { areaOf, SEVERITY_WEIGHT, SELF_ATTESTED_CREDIT, closestCases } from './_exposure.js';
 import { buildLibrary, caseTwins, effortFor } from './_cases.js';
@@ -113,7 +114,7 @@ function basedOn(f) {
 const slimOpenFix = f => ({ ...slimFix(f), basedOn: f.exposure && f.exposure.category !== 'Commercial' ? basedOn(f) : [] });
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

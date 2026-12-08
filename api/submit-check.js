@@ -73,6 +73,7 @@
 // v4.29: Dossier re-verification (stickiness). LastVerified stamp.
 // ─────────────────────────────────────────────────────────────
 import { claudeFetch, parseJson } from './_claude.js';
+import { setCors } from './_cors.js';
 import { extractClaims } from './_claims-bank.js';
 import { buildSignoffSummary, parseOfferEnd, complaintPrompt, newToken, hashToken, isToken, SIGNOFF_DAYS } from './_signoff.js';
 import { sendEmail, emailLayout, escHtml, memberEmail, isEmail } from './_email.js';
@@ -1782,7 +1783,7 @@ async function handleDefenceComplaint(req, res) {
 const DEFENCE_ACTIONS = ['defence-assemble', 'defence-scan-pages', 'defence-approve', 'defence-add-event', 'signoff-request', 'signoff-cancel', 'offer-end', 'defence-complaint',
   'dossier-create', 'dossier-list', 'dossier-save', 'dossier-get', 'dossier-submit'];
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

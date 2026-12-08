@@ -55,6 +55,7 @@
 //     recommendation or fixedVersion text (belt and braces).
 
 import { claudeFetch, parseJson, LEGAL_RULES } from './_claude.js';
+import { setCors } from './_cors.js';
 import crypto from 'crypto';
 import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
@@ -892,7 +893,7 @@ async function loadProfile(userId) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

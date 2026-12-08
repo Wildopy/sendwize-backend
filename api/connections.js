@@ -47,6 +47,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { atFetch } from './_airtable.js';
+import { setCors } from './_cors.js';
 import { requireAuth, requireInternal, memberTier, CORS_HEADERS } from './_auth.js';
 import { connectionCap, upgradeBody, tiersOn } from './_plans.js';
 import { checkLimit } from './_limits.js';
@@ -265,7 +266,7 @@ function watchEmail(due, userId) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

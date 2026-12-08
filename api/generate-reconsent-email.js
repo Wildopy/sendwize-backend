@@ -8,13 +8,14 @@
 //   Previously anyone could call it and spend Claude credit.
 
 import { claudeFetch } from './_claude.js';
+import { setCors } from './_cors.js';
 import { requireAuth, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
 
 const APP_URL = 'https://sendwize-backend.vercel.app';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();
