@@ -82,6 +82,7 @@
 //   SweepCadence (single line text, optional: 'monthly' or empty)
 // ─────────────────────────────────────────────────────────────
 import { promises as dns } from 'node:dns';
+import { setCors } from './_cors.js';
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { atFetch } from './_airtable.js';
 import { requireAuth, requireFeature, internalHeaders, CORS_HEADERS, memberLogin } from './_auth.js';
@@ -1061,7 +1062,7 @@ async function handleGet(req, res) {
 
 // ── Router ────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

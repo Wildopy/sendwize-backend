@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { setCors } from './_cors.js';
 import { fq } from './_airtable.js';
 
 const APP_URL  = 'https://sendwize-backend.vercel.app';
@@ -140,7 +141,7 @@ function buildCampaignVerdict(vendorRecords, campaignName) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

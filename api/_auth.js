@@ -44,6 +44,7 @@
 //
 // npm i @memberstack/admin
 // ─────────────────────────────────────────────────────────────
+import './_monitor.js'; // error reports to Sentry when SENTRY_DSN is set
 import { timingSafeEqual } from 'node:crypto';
 import memberstackAdmin from '@memberstack/admin';
 import { tierFromPlanIds, tiersOn, allTierPlanIds, allows, upgradeBody } from './_plans.js';

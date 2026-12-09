@@ -74,6 +74,7 @@
 //   inputs, explicitly not a regulatory fine. Nothing here is legal advice.
 // ─────────────────────────────────────────────────────────────
 import { atFetch } from './_airtable.js';
+import { setCors } from './_cors.js';
 import { requireAuth, isRecordId, CORS_HEADERS } from './_auth.js';
 import {
   normaliseBand, normaliseSector, getRealisticMidpoint, buildExposureForFix,
@@ -330,7 +331,7 @@ async function handleDismiss(req, res) {
 
 // ── ROUTER ────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

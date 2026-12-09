@@ -29,6 +29,7 @@
 //     behaviour, just routed through atFetch now.
 // ─────────────────────────────────────────────────────────────
 import { atFetch } from './_airtable.js';
+import { setCors } from './_cors.js';
 import { requireAuth, CORS_HEADERS } from './_auth.js';
 
 const BASE_ID = process.env.BASE_ID;
@@ -72,7 +73,7 @@ async function atPatch(table, id, fields) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

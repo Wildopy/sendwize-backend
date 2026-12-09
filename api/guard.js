@@ -26,6 +26,7 @@
 // Fixes reuse FixKeysJson, with keys starting "guard:".
 // ─────────────────────────────────────────────────────────────
 import { randomBytes } from 'node:crypto';
+import { setCors } from './_cors.js';
 import { atFetch } from './_airtable.js';
 import { requireAuth, requireFeature, memberTier, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { allows, upgradeBody, tiersOn } from './_plans.js';
@@ -279,7 +280,7 @@ export default async function handler(req, res) {
     try { return await handleCollect(req, res); }
     catch (e) { console.error('[guard] collect error:', e.message); return res.status(204).end(); }
   }
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

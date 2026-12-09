@@ -16,6 +16,7 @@
 
 import { requireAuth, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 
+import { setCors } from './_cors.js';
 const APP_URL = 'https://sendwize-backend.vercel.app';
 
 const CONSUMER_DOMAINS = [
@@ -503,7 +504,7 @@ async function handleSuppressionReport(req, res) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
 

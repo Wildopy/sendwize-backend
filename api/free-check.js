@@ -16,6 +16,7 @@
 // an alert goes out the moment the daily total runs out.
 // ─────────────────────────────────────────────────────────────
 import crypto from 'crypto';
+import { setCors } from './_cors.js';
 import './_redis.js'; // accepts the KV_REST_API_* names too
 import { claudeFetch, parseJson } from './_claude.js';
 import { SYSTEM_PROMPT, ANALYSIS_SCHEMA, CHANNEL_RULES, cleanWriting } from './analyze-copy.js';
@@ -127,7 +128,7 @@ function clientIp(req) {
 const sev = s => String(s || '').toLowerCase();
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
