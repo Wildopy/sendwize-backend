@@ -26,7 +26,7 @@
 // v1.0 (24 Nov 2026): first version.
 // ─────────────────────────────────────────────────────────────
 
-const CHANNELS = ['email', 'sms', 'push', 'social', 'influencer', 'directmail', 'document'];
+const CHANNELS = ['email', 'sms', 'push', 'social', 'googleads', 'influencer', 'directmail', 'document'];
 const LIMITS = { banned: 100, disclaimers: 30, approved: 100, notes: 2000 };
 
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);

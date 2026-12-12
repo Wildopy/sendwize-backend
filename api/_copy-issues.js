@@ -53,6 +53,7 @@ export const ISSUES = {
   vulnerable_audience:  { label: 'Children or vulnerable people',        fixType: 'asa_liability',                  caseable: true, cite: 'CAP Code 5.1 / 5.2 / 5.4.2' },
   privacy_transparency: { label: 'Privacy information',                  fixType: 'no_privacy_policy',              caseable: false, cite: 'UK GDPR Art 13 / 14; CAP Code 10.2' },
   tracking_consent:     { label: 'Tracking or browsing data',            fixType: 'invalid_consent_mechanism',      caseable: false, cite: 'PECR Reg 6' },
+  ad_platform:          { label: 'Google Ads policy',                    fixType: null,                             caseable: false, cite: 'Google Ads policy (not a legal requirement)' },
   house_rule:           { label: 'Your house rules',                     fixType: null,                             caseable: false, cite: 'Your house rule (not a legal requirement)' },
   not_marketing:        { label: 'Not recognisable as marketing',        fixType: null,                             caseable: false, single: true, cite: 'CAP Code 2.1 / 2.2' },
   other:                { label: 'Other',                                fixType: null,                             caseable: false },
