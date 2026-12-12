@@ -1,5 +1,10 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — profile.js v6.8
+// SENDWIZE — profile.js v6.9
+// v6.9: alerts. GET ?action=alerts returns where alerts go (email on or
+//       off, Slack connected or not, which alerts) with the webhook masked;
+//       POST ?action=alerts saves { alerts: { email, slackWebhook, events } }
+//       into User_Profile.AlertsJson (cleaned by _alerts.js); POST
+//       ?action=alerts-test sends a test to each channel that is on.
 // v6.8: GET ?action=plan says which plan the member is on and which tools
 //       it leaves locked (_plans.js), for the dashboard and upgrade cards.
 // v6.7: house rules. GET ?action=house-rules returns the business's own
@@ -27,6 +32,8 @@ import { requireAuth, memberTier, CORS_HEADERS } from './_auth.js';
 import { planView } from './_plans.js';
 import { bandFromTurnover, BAND_LABELS, CONSENT_RECORDS, profileGaps } from './_exposure.js';
 import { cleanHouseRules, parseHouseRules } from './_house-rules.js';
+import { parseAlerts, cleanAlerts, alertsView } from './_alerts.js';
+import { sendEmail, sendSlack, emailLayout } from './_email.js';
 
 const posNum = v => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e12) ? Math.round(v) : null;
 const yesNo  = v => (v === 'Yes' || v === 'No') ? v : null;
@@ -45,7 +52,9 @@ export default async function handler(req, res) {
   if (req.method === 'POST' && action === 'save')   return handleSave(req, res);
   if (req.method === 'POST' && action === 'streak') return handleStreak(req, res);
   if (action === 'house-rules' && (req.method === 'GET' || req.method === 'POST')) return handleHouseRules(req, res);
-  return res.status(400).json({ error: 'Unknown action. Use ?action=get|save|streak|house-rules|plan' });
+  if (action === 'alerts' && (req.method === 'GET' || req.method === 'POST')) return handleAlerts(req, res);
+  if (action === 'alerts-test' && req.method === 'POST') return handleAlertsTest(req, res);
+  return res.status(400).json({ error: 'Unknown action. Use ?action=get|save|streak|house-rules|plan|alerts|alerts-test' });
 }
 
 function hdrs(token) {
@@ -304,4 +313,43 @@ async function handleHouseRules(req, res) {
     return res.status(r.status === 422 ? 422 : 502).json({ error: r.status === 422 ? 'The HouseRulesJson field is missing in Airtable. Add it to User_Profile (long text).' : 'Could not save your house rules. Please try again.' });
   }
   return res.json({ success: true, houseRules });
+}
+
+// ── Alerts (v6.9) ─────────────────────────────────────────────
+async function handleAlerts(req, res) {
+  const userId = req.method === 'GET' ? req.query.userId : req.body?.userId;
+  if (!userId) return res.status(400).json({ error: 'userId is required' });
+  const AIRTABLE_TOKEN = process.env.AIRTABLE_TOKEN;
+  const BASE_ID        = process.env.BASE_ID;
+  const { record, lookupFailed } = await fetchProfile(userId, AIRTABLE_TOKEN, BASE_ID);
+  if (lookupFailed) return res.status(502).json({ error: 'Could not load your settings. Please try again.' });
+  const email = record?.fields?.Email || null;
+  if (req.method === 'GET') return res.json({ success: true, alerts: alertsView(record?.fields?.AlertsJson), sendsTo: email });
+
+  let alerts;
+  try { alerts = cleanAlerts(req.body?.alerts || {}, record?.fields?.AlertsJson); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+  const fields = { AlertsJson: JSON.stringify(alerts) };
+  const r = record
+    ? await atFetch(`https://api.airtable.com/v0/${BASE_ID}/User_Profile/${record.id}`, { method: 'PATCH', headers: hdrs(AIRTABLE_TOKEN), body: JSON.stringify({ fields }) })
+    : await atFetch(`https://api.airtable.com/v0/${BASE_ID}/User_Profile`, { method: 'POST', headers: hdrs(AIRTABLE_TOKEN), body: JSON.stringify({ records: [{ fields: { UserID: userId, Sector: 'ecommerce', BusinessSize: 'smb', EmailVolume: 'medium_send', ...fields } }] }) });
+  if (!r.ok) {
+    console.error('Alerts save failed:', r.status);
+    return res.status(r.status === 422 ? 422 : 502).json({ error: r.status === 422 ? 'The AlertsJson field is missing in Airtable. Add it to User_Profile (long text).' : 'Could not save your alerts. Please try again.' });
+  }
+  return res.json({ success: true, alerts: alertsView(alerts), sendsTo: email });
+}
+
+async function handleAlertsTest(req, res) {
+  const userId = req.body?.userId;
+  if (!userId) return res.status(400).json({ error: 'userId is required' });
+  const { record, lookupFailed } = await fetchProfile(userId, process.env.AIRTABLE_TOKEN, process.env.BASE_ID);
+  if (lookupFailed) return res.status(502).json({ error: 'Could not load your settings. Please try again.' });
+  const s = parseAlerts(record?.fields?.AlertsJson);
+  const email = record?.fields?.Email || null;
+  const [mail, slack] = await Promise.all([
+    s.email && email ? sendEmail({ to: email, subject: 'Sendwize alerts are working', html: emailLayout({ heading: 'Alerts are working', bodyHtml: '<p style="color:#555;font-size:14px;margin:0">This is a test. Sendwize will email you here when an email is about to send on Hold or without a Go, when Site guard catches something, and once a month with what Sendwize did for you.</p>', footnote: 'Change alerts in your Sendwize settings.' }) }) : { sent: false, reason: s.email ? 'No email address on your profile' : 'Email alerts are off' },
+    s.slackWebhook ? sendSlack(s.slackWebhook, { text: 'Sendwize alerts are working', blocks: [{ type: 'section', text: { type: 'mrkdwn', text: ':white_check_mark: *Sendwize alerts are working.* Holds on scheduled sends, Site guard catches and sign-off requests will post in this channel.' } }] }) : { sent: false, reason: 'Slack is not connected' },
+  ]);
+  return res.json({ success: true, email: mail, slack });
 }

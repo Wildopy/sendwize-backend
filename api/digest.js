@@ -1,5 +1,15 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — digest.js v2.0
+// SENDWIZE — digest.js v2.1
+// v2.1: GET/POST /api/digest?action=monthly (cron, 1st to 3rd of the
+//   month): "What Sendwize did for you" for last month. £ a month to save
+//   on contacts who never engage, risky sends caught (copy Holds and Fix
+//   firsts, campaigns sent back, opted-out contacts back on a list, Site
+//   guard catches) and checks on record. Built by _alerts.js from the same
+//   records as the Evidence vault. One per member per month: marked in
+//   User_Profile.LastValueEmail ("2026-11") and in Redis when configured,
+//   so the 2nd and 3rd only pick up members the 1st ran out of time for.
+//   Members can turn it off in their alert settings. &userId=x&force=1
+//   sends one now for testing.
 // v2.0: alerts come from _memory.js: contacts whose consent lapsed since
 //   the last upload (from the stored consent timeline, no new file
 //   needed), what lapses next, spam complaints over the Gmail / Yahoo
@@ -30,6 +40,9 @@
 import { requireInternal } from './_auth.js';
 import { fq } from './_airtable.js';
 import { buildAlerts } from './_memory.js';
+import { parseAlerts, previousMonth, buildValueReport, valueEmail } from './_alerts.js';
+import { loadVaultSources, vaultEntriesFrom } from './_vault.js';
+import { redis, redisConfigured } from './_redis.js';
 
 const RESEND_FROM = 'alerts@sendwize.co.uk';
 const DASH_URL    = process.env.DASHBOARD_URL || 'https://new-mvp-v2.webflow.io/flow-templates/dashboard-templates/dashboard-template/dashboard-1-copy';
@@ -154,11 +167,62 @@ async function processUser(profile, force) {
   return { userId, status: result.sent ? 'sent' : 'failed', reason: result.reason, days, alerts: alerts.length };
 }
 
+// ── Monthly value email ───────────────────────────────────────
+const valueKey = (userId, key) => `sw:value:${key}:${userId}`;
+
+async function monthlyForUser(profile, month, force) {
+  const f = profile.fields || {};
+  const userId = f.UserID;
+  if (!userId || !f.Email) return { userId, status: 'skipped_no_email' };
+  if (!parseAlerts(f.AlertsJson).events.monthly) return { userId, status: 'turned_off' };
+  if (!force && f.LastValueEmail === month.key) return { userId, status: 'already_sent' };
+  if (!force && redisConfigured() && await redis(['GET', valueKey(userId, month.key)]).catch(() => null)) return { userId, status: 'already_sent' };
+
+  const src = await loadVaultSources(userId);
+  const rep = buildValueReport(src, vaultEntriesFrom(src), month);
+  if (!rep.hasAnything) return { userId, status: 'no_record' };
+  const { subject, html } = valueEmail(rep, { dashUrl: DASH_URL });
+  const result = await sendEmail(f.Email, subject, html);
+  if (result.sent) {
+    if (redisConfigured()) await redis(['SET', valueKey(userId, month.key), '1', 'EX', String(40 * 86400)]).catch(() => {});
+    if (profile.id && !(await atPatch('User_Profile', profile.id, { LastValueEmail: month.key }).catch(() => false)) && !redisConfigured()) {
+      console.warn('[digest monthly] add LastValueEmail (single line text) to User_Profile, or set up Upstash, so the 2nd and 3rd do not send again');
+    }
+  }
+  return { userId, status: result.sent ? 'sent' : 'failed', reason: result.reason, saving: rep.savings.monthly, caught: rep.caught.total, onRecord: rep.record.total };
+}
+
+async function handleMonthly(req, res, userId) {
+  const month = previousMonth(new Date());
+  const force = !!userId && (req.query.force === '1' || req.body?.force === true);
+  const profiles = userId
+    ? await atGet('User_Profile', `{UserID}=${fq(userId)}`, '', 1)
+    : await atGet('User_Profile', `NOT({Email}="")`, '', MAX_USERS);
+  if (userId && !profiles.length) return res.status(404).json({ error: 'User not found' });
+
+  const deadline = Date.now() + 50000;
+  const queue = [...profiles];
+  const results = [];
+  const worker = async () => {
+    while (queue.length && Date.now() < deadline) {
+      const p = queue.shift();
+      try { results.push(await monthlyForUser(p, month, force)); }
+      catch (e) { results.push({ userId: p.fields?.UserID, status: 'error', reason: e.message }); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  return res.status(200).json({ success: true, month: month.key, processed: results.length, sent: results.filter(r => r.status === 'sent').length, unfinished: queue.length, results });
+}
+
 // ── Handler ───────────────────────────────────────────────────
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   const auth = await requireInternal(req, res);
   if (!auth) return;
+  if ((req.query.action || req.body?.action) === 'monthly') {
+    try { return await handleMonthly(req, res, req.query.userId || req.body?.userId || null); }
+    catch (err) { console.error('digest monthly error:', err); return res.status(500).json({ error: err.message }); }
+  }
 
   const userId = req.query.userId || req.body?.userId || null;
 

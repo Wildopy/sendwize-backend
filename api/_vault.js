@@ -101,6 +101,12 @@ const fixRegs = c => (REGULATORS.includes(c) ? [c] : []);
 
 // ── Read every source, in parallel ───────────────────────────
 export async function vaultEntries(userId) {
+  return vaultEntriesFrom(await loadVaultSources(userId));
+}
+
+// The raw records behind the vault, so other reports (the monthly value
+// email) can read the same records without fetching them twice
+export async function loadVaultSources(userId) {
   const u = `{UserID}=${fq(userId)}`;
   const [copy, evidence, verdicts, dossiers, lists, certs, optouts, suppression, sweeps, vendors, fixes, sims] = await Promise.all([
     listAll('AI_Compliance_Checks', u),
@@ -116,6 +122,10 @@ export async function vaultEntries(userId) {
     listAll('Compliance_Fixes', `AND(${u},OR({Status}='completed',{Status}='dismissed'))`, 500),
     listAll('Simulations', u, 100),
   ]);
+  return { copy, evidence, verdicts, dossiers, lists, certs, optouts, suppression, sweeps, vendors, fixes, sims };
+}
+
+export function vaultEntriesFrom({ copy = [], evidence = [], verdicts = [], dossiers = [], lists = [], certs = [], optouts = [], suppression = [], sweeps = [], vendors = [], fixes = [], sims = [] } = {}) {
   const out = [];
   const push = e => { if (e) out.push(e); };
 

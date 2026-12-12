@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — guard.js v1.0
+// SENDWIZE — guard.js v1.1
 // Site guard: always-on monitoring of a verified site through one line
 // of script (public/g.js). Builds on Site Sweep: the same Site_Sweeps
 // record, the same domain verification, the same dashboard fixes.
@@ -11,8 +11,9 @@
 //   GET  ?action=get       domain                       → status, alerts, consent
 //   GET/POST ?action=rollup (cron, internal)            → yesterday's alerts
 //
-// Alerts are delivered inside Sendwize only: the Site guard section of
-// the Site sweep page, and dashboard fixes for the ones with a fix type.
+// Alerts show on the Site guard section of the Site sweep page, as
+// dashboard fixes for the ones with a fix type, and (v1.1) by email and
+// Slack as the member's alert settings say (_alerts.js).
 // Turning Site guard off stops counting at once (the key is unlinked);
 // removing the script line from the site stops it running at all.
 //
@@ -36,6 +37,7 @@ import {
   summariseDay, evaluateGuard, guardView, buildBenchmarks, consentStats, MAX_DAILY_VISITS,
 } from './_guard.js';
 import { memberEmail } from './_email.js';
+import { memberAlerts, notify, guardMessages } from './_alerts.js';
 import { normaliseDomain } from './site-sweep.js';
 
 const APP_URL = 'https://sendwize-backend.vercel.app';
@@ -219,10 +221,21 @@ async function rollupSite(c, record, day, now) {
     delete fixKeys[k];
   }
 
-  // Alerts are shown in Sendwize only (Site sweep page, and as dashboard
-  // fixes where they have a fix type). No email or Slack.
-  for (const a of opened) a.events.push({ at: nowIso(), text: a.fixType ? 'Shown in Sendwize and added to your dashboard' : 'Shown in Sendwize' });
-  const profile = await memberEmail(f.UserID);
+  // Alerts are shown in Sendwize (Site sweep page, and as dashboard fixes
+  // where they have a fix type), and sent by email and Slack as the member
+  // set in their alert settings: anything but the low-level Consent Mode
+  // notes, plus the script going quiet.
+  const profile = await memberAlerts(f.UserID);
+  const worth = opened.filter(a => a.severity !== 'low' || a.type === 'script_silent');
+  let sentTo = [];
+  if (worth.length) {
+    const out = await notify(profile, 'siteGuard', guardMessages(f.Domain, worth, { userId: f.UserID }));
+    sentTo = [out.email.sent && 'email', out.slack.sent && 'Slack'].filter(Boolean);
+  }
+  for (const a of opened) {
+    const where = [a.fixType ? 'shown in Sendwize and added to your dashboard' : 'shown in Sendwize', worth.includes(a) && sentTo.length ? `sent by ${sentTo.join(' and ')}` : ''].filter(Boolean).join(', ');
+    a.events.push({ at: nowIso(), text: where.charAt(0).toUpperCase() + where.slice(1) });
+  }
 
   await patchRecord(c, record.id, { GuardJson: JSON.stringify(state).slice(0, 99000), FixKeysJson: JSON.stringify(fixKeys), GuardLastRollup: day });
   const cs = consentStats(state.daily.slice(-30));

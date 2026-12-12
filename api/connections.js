@@ -21,6 +21,8 @@
 //                         the previous one so the page can undo
 //   Connections fields, new: WriteAccess (checkbox), WriteSince (date time),
 //   LastWrite (long text: what the last fix changed)
+// v1.3c: send-watch goes through _alerts.js: Slack as well as email, and
+//       emails the Copy Checker said Hold on lead the message.
 // v1.2: plan tiers. Starter connects one email platform at a time (403
 //       upgrade_required for a second); status says how many the plan allows.
 // v1.1: drafts-all (every platform in one list), list names on draft,
@@ -56,7 +58,9 @@
 //                                                  with one call for the send
 //   GET  ?action=send-watch (cron)               → emails each member has scheduled
 //                                                  in the next 30 hours without a Go
-//                                                  get one reminder email per member
+//                                                  get one reminder per member, by
+//                                                  email and Slack as their alert
+//                                                  settings say, Holds first (v1.3)
 //
 // Pre-send checks are matched to the email by AI_Compliance_Checks.SourceRef
 // ("mailchimp:<campaign id>"), which analyze-copy writes when the Copy
@@ -77,7 +81,7 @@ import { connectionCap, upgradeBody, tiersOn } from './_plans.js';
 import { checkLimit } from './_limits.js';
 import { PROVIDERS, sealKey, openKey, maskKey, responseSummary, draftOrder } from './_esp.js';
 import { sendCall } from './_send-call.js';
-import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
+import { memberAlerts, notify, scheduledSendsMessages } from './_alerts.js';
 import { scanCampaignPages } from './_page-scan.js';
 import { PRESEND_VERSION, pickLandingLinks, audienceSummary, pagesSummary, presendCall, sameListName } from './_presend.js';
 import { nextSends, loadParts, saveParts, validRef } from './_next-sends.js';
@@ -359,7 +363,7 @@ async function sendWatch(res) {
     if (!byUser.has(f.UserID)) byUser.set(f.UserID, []);
     byUser.get(f.UserID).push(rec);
   }
-  const report = { members: byUser.size, emailed: 0, skipped: 0, errors: 0 };
+  const report = { members: byUser.size, emailed: 0, slacked: 0, holds: 0, skipped: 0, errors: 0 };
   const queue = [...byUser.entries()];
   const worker = async () => {
     while (queue.length && Date.now() < deadline) {
@@ -378,32 +382,19 @@ async function sendWatch(res) {
           }
         }
         if (!due.length) { report.skipped++; continue; }
-        const who = await memberEmail(userId);
-        if (!who?.email) { report.skipped++; continue; }
-        const r = await sendEmail({ to: who.email, ...watchEmail(due, userId) });
-        if (r.sent) report.emailed++; else report.skipped++;
+        const who = await memberAlerts(userId);
+        const msgs = scheduledSendsMessages(due, { userId, hours: WATCH_HOURS });
+        const r = await notify(who, 'scheduledSends', msgs);
+        if (msgs.holds) report.holds += msgs.holds;
+        if (r.email.sent) report.emailed++;
+        if (r.slack.sent) report.slacked++;
+        if (!r.email.sent && !r.slack.sent) report.skipped++;
       } catch (e) { report.errors++; console.warn('[send-watch]', e.message); }
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
   report.unfinished = queue.length;
   return res.json({ success: true, ...report });
-}
-
-function watchEmail(due, userId) {
-  const when = s => new Date(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
-  const state = d => (!d.lastCheck ? 'Not checked yet' : `${d.lastCheck.label} when last checked`);
-  const rows = due.slice(0, 12).map(d => `<tr><td style="padding:8px 10px;border-bottom:1px solid #eee"><strong>${escHtml(d.name)}</strong><br><span style="color:#777;font-size:13px">${escHtml(d.provider)} · sends ${escHtml(when(d.sendAt))}</span></td><td style="padding:8px 10px;border-bottom:1px solid #eee;white-space:nowrap;color:${d.lastCheck ? '#b45309' : '#555'};font-weight:600">${escHtml(state(d))}</td></tr>`).join('');
-  const n = due.length;
-  return {
-    subject: `${n} email${n === 1 ? '' : 's'} sending soon without a Go from Sendwize`,
-    html: emailLayout({
-      heading: `${n === 1 ? 'An email is' : `${n} emails are`} about to send`,
-      bodyHtml: `<p style="margin:0 0 14px;color:#444;font-size:14px">These are scheduled in the next ${WATCH_HOURS} hours and haven't had a Go on the copy. Open the Copy Checker, choose <strong>Check an email before it sends</strong>, and check each one. It takes about a minute.</p><table style="width:100%;border-collapse:collapse;font-size:14px">${rows}</table>${n > 12 ? `<p style="color:#777;font-size:13px">And ${n - 12} more.</p>` : ''}`,
-      ctaText: 'Check them now', ctaUrl: `${APP_URL}/ai-checker.html?userId=${encodeURIComponent(userId)}&drafts=1`,
-      footnote: 'You get this because an email platform is connected to Sendwize. Not legal advice.',
-    }),
-  };
 }
 
 export default async function handler(req, res) {
