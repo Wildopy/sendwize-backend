@@ -130,7 +130,7 @@ textarea.fi{min-height:110px;resize:vertical;line-height:1.5}
 var AU='https://sendwize-backend.vercel.app';
 var DASH=(window.SW && SW.dashboard) || 'https://new-mvp-v2.webflow.io/flow-templates/dashboard-templates/dashboard-template/dashboard-1-copy';
 var userId=new URLSearchParams(window.location.search).get('userId')||'';
-var CHANNELS=[['','Every channel'],['email','Email'],['sms','SMS'],['push','Push'],['social','Social ad'],['influencer','Influencer post'],['directmail','Direct mail'],['document','Documents']];
+var CHANNELS=[['','Every channel'],['email','Email'],['sms','SMS'],['push','Push'],['social','Social ad'],['googleads','Google Ads'],['influencer','Influencer post'],['directmail','Direct mail'],['document','Documents']];
 var rules={banned:[],disclaimers:[],approved:[],notes:''};
 
 function goBack(){window.location.href=DASH+(userId?'?userId='+userId:'');}

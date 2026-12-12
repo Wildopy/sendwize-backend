@@ -134,8 +134,12 @@ export function reviewFindings(aiFindings, facts, { contentKind = 'marketing', c
     // A service message (order, delivery, account) isn't marketing: no opt-out or consent rules
     if (contentKind === 'service' && ['opt_out_missing', 'consent_basis', 'third_party_consent'].includes(t)) continue;
     // Facts the code has already settled
-    if (t === 'opt_out_missing' && (facts.optOut || ch === 'social' || ch === 'push' || ch === 'document')) continue;
-    if (t === 'sender_details' && (ch === 'social' || ch === 'push' || ch === 'document' || (ch === 'sms' && facts.senderNamed))) continue;
+    if (t === 'opt_out_missing' && (facts.optOut || ch === 'social' || ch === 'push' || ch === 'document' || ch === 'googleads')) continue;
+    if (t === 'sender_details' && (ch === 'social' || ch === 'push' || ch === 'document' || ch === 'googleads' || (ch === 'sms' && facts.senderNamed))) continue;
+    // Google labels every search ad "Sponsored" and shows the advertiser's domain
+    if (ch === 'googleads' && (t === 'hidden_ad' || t === 'sender_hidden') && !v._fromContext) continue;
+    // Google's own rules come from code (_google-ads.js), with the policy checked; not from the AI
+    if (t === 'ad_platform' && !v._fromContext) continue;
     if ((t === 'sender_details' || t === 'sender_hidden') && facts.senderNamed && sev <= rank('medium')) continue;
     // "Hidden" means disguised, like a fake delivery notice. A name that is
     // simply missing from the pasted copy is a sender-details finding (high):
@@ -151,7 +155,7 @@ export function reviewFindings(aiFindings, facts, { contentKind = 'marketing', c
     // An absolute green claim ("100% sustainable", "100% eco-friendly") can't be proved: it has to go
     if (t === 'green_claim' && !v.requiresEvidence && /100\s?%/.test(`${v.issue} ${v.location}`)) v.severity = 'critical';
     if (t === 'consent_basis' || t === 'third_party_consent') {
-      if (facts.corporateRecipient || ch === 'social' || ch === 'document') continue;
+      if (facts.corporateRecipient || ch === 'social' || ch === 'document' || ch === 'googleads') continue;
       // The copy can't show whether someone consented: it's something to hold on file
       if (!v.requiresEvidence && t === 'consent_basis') Object.assign(v, { requiresEvidence: true, severity: 'medium' });
     }
