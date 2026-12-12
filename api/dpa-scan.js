@@ -27,6 +27,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { claudeFetch } from './_claude.js';
+import { setCors } from './_cors.js';
 import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
 import { fetchPage } from './_page-scan.js';
@@ -275,7 +276,7 @@ async function persistScan(userId, vendorName, vendorRegisterId, sourceType, sou
 
 // ── Main handler ──────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

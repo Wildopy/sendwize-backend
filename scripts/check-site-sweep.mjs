@@ -32,7 +32,11 @@ check('the earlier findings are still there', () => { for (const x of ['capture_
 check('sale and partner pages are read', () => { const roles = problems.pages.map(p => p.role); assert.ok(roles.includes('offers') && roles.includes('partner'), roles.join()); });
 check('the timer is caught by both the page script and the second load', () => {
   const f = problems.findings.find(x => x.checkId === 'urgency_timer_resets');
-  assert.equal(f.evidence.length, 2, JSON.stringify(f.evidence));
+  // The page script and the second load both count. The fixture's own
+  // deadline (30 Nov 2026) has since passed, which adds a third reason
+  // after that date, so check for the two rather than an exact count.
+  assert.ok(f.evidence.some(e => /own script/.test(e)), JSON.stringify(f.evidence));
+  assert.ok(f.evidence.some(e => /loaded the page twice/.test(e)), JSON.stringify(f.evidence));
 });
 check('every ICO, CMA and ASA finding carries a cost line', () => {
   for (const f of problems.findings.filter(x => x.severity !== 'low' && ['ICO', 'CMA', 'ASA'].includes(x.regulator))) assert.ok(f.cost?.label, f.checkId);

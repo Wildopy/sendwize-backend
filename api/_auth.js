@@ -1,5 +1,6 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — _auth.js v1.2
+// SENDWIZE — _auth.js v1.3
+// v1.3: SENDWIZE_ADMIN_MEMBER_IDS logins get every tool and pass the plan check.
 // v1.2: plan tiers (_plans.js). memberTier() says whether a member is on
 //   Starter, Pro or Agency; requireFeature() answers 403 upgrade_required
 //   when their plan doesn't include a tool, which the browser shows as an
@@ -41,12 +42,14 @@
 //   SENDWIZE_PLAN_IDS        (optional)  only these Memberstack plan ids count, comma separated
 //   SENDWIZE_STARTER_PLAN_IDS, SENDWIZE_PRO_PLAN_IDS, SENDWIZE_AGENCY_PLAN_IDS
 //                            (optional)  plan tiers, see _plans.js. Unset = every tool for every member
+//   SENDWIZE_ADMIN_MEMBER_IDS (optional)  member ids with every tool and no plan needed (the owner)
 //
 // npm i @memberstack/admin
 // ─────────────────────────────────────────────────────────────
+import './_monitor.js'; // error reports to Sentry when SENTRY_DSN is set
 import { timingSafeEqual } from 'node:crypto';
 import memberstackAdmin from '@memberstack/admin';
-import { tierFromPlanIds, tiersOn, allTierPlanIds, allows, upgradeBody } from './_plans.js';
+import { tierFromPlanIds, tiersOn, allTierPlanIds, allows, upgradeBody, isAdminMember } from './_plans.js';
 
 export const INTERNAL_HEADER = 'x-sendwize-internal';
 export const CORS_HEADERS = 'Content-Type, Authorization, X-Sendwize-Workspace';
@@ -163,6 +166,7 @@ const PLAN_CACHE_MS = 5 * 60 * 1000;
 const planCache = new Map();
 export async function hasPaidPlan(memberId) {
   if (process.env.SENDWIZE_REQUIRE_PLAN !== 'true') return true;
+  if (isAdminMember(memberId)) return true;
   const hit = planCache.get(memberId);
   if (hit && Date.now() - hit.at < PLAN_CACHE_MS) return hit.ok;
   try {
@@ -208,6 +212,7 @@ export async function activePlanIds(memberId) {
 export async function memberTier(auth) {
   if (!tiersOn()) return 'agency';
   if (!auth || auth.kind !== 'member') return 'agency';
+  if (isAdminMember(auth.memberId || auth.userId)) return 'agency';
   return tierFromPlanIds(await activePlanIds(auth.memberId || auth.userId));
 }
 

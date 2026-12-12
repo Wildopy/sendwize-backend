@@ -1,0 +1,36 @@
+name: Checks
+# v1.0: runs every check script on each pull request and on main, so a
+# broken change shows a red cross before it is merged. The case-link
+# check needs the regulators' websites, so it stays in case-library.yml.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check every API file
+        run: for f in api/*.js; do node --check "$f" || exit 1; done
+      - name: Known security problems in API packages
+        run: cd api && npm audit --omit=dev --audit-level=high
+      # The pricing page check drives a real browser
+      - name: Browser for the page checks
+        run: npm install --no-save --no-audit --no-fund playwright@1 && npx playwright install --with-deps chromium
+      - name: Run every check script
+        run: |
+          failed=0
+          for s in scripts/check-*.mjs; do
+            case "$s" in *check-case-links*) continue;; esac
+            echo "::group::$s"
+            if node "$s"; then echo "::endgroup::"; else echo "::endgroup::"; echo "::error::$s failed"; failed=1; fi
+          done
+          exit $failed

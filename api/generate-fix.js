@@ -25,6 +25,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { requireAuth, CORS_HEADERS } from './_auth.js';
+import { setCors } from './_cors.js';
 import { fq } from './_airtable.js';
 import { EXPOSURE_CONSTANTS, getICORange, normaliseSector, ICO_LEGAL_MAX, CMA_LEGAL_MAX, NOT_LEGAL_ADVICE, COMMERCIAL_DISCLAIMER } from './_exposure.js';
 
@@ -105,7 +106,7 @@ function buildExposureFields(def, opts) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

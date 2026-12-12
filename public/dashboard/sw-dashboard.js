@@ -1,5 +1,12 @@
 /* ─────────────────────────────────────────────────────────────
-   SENDWIZE: sw-dashboard.js v2.0  (browser)
+   SENDWIZE: sw-dashboard.js v2.1  (browser)
+   v2.1: opens on "Your next sends": every email scheduled in the next 7
+     days on the member's Klaviyo, Mailchimp and HubSpot, each marked Go,
+     Fix first or Hold by the pre-send check (/api/connections?action=
+     next-sends). An email not checked yet is checked from the row, the
+     same way as in the Copy checker (the words, the list and the linked
+     pages). Third parties, Regulator simulator and Claims watch move
+     under "More" on the tool bar.
    v2.0: plan tiers. Tools the member's plan doesn't include show a small
      plan label, and open an upgrade card (sw-auth.js) instead of the tool.
      The campaigns panel offers Campaign Defence instead of loading it.
@@ -72,15 +79,19 @@
     ] },
     { l: 'Your website and suppliers', tools: [
       { k: 'sweep',     l: 'Site sweep',          u: '/site-sweep.html',        d: 'Checks your site, then watches it every day', s: 'Checked, then watched daily' },
-      { k: 'vendor',    l: 'Third parties',       u: '/vendor-checker.html',    d: 'Suppliers who handle your data', s: 'Suppliers with your data' },
     ] },
     { l: 'If a regulator asks', tools: [
       { k: 'vault',     l: 'Evidence vault',      u: '/evidence-vault.html',    d: 'Every check, sign-off and fix, dated, ready to export', s: 'Your defence pack' },
-      { k: 'simulator', l: 'Regulator simulator', u: '/ico-simulator.html',     d: 'Rehearse an ICO, ASA or CMA investigation', s: 'Rehearse an investigation' },
     ] },
   ];
+  // Used less often: one "More" tile on the bar opens these
+  var MORE_TOOLS = [
+    { k: 'vendor',    l: 'Third parties',       u: '/vendor-checker.html',    d: 'Suppliers who handle your data', s: 'Suppliers with your data' },
+    { k: 'simulator', l: 'Regulator simulator', u: '/ico-simulator.html',     d: 'Rehearse an ICO, ASA or CMA investigation', s: 'Rehearse an investigation' },
+    { k: 'claims',    l: 'Claims watch',        u: '/campaign-claims.html',   d: 'Every claim you make, checked against new rulings each morning', s: 'Your claims vs new rulings' },
+  ];
   // Tools that not every plan includes (api/_plans.js feature keys)
-  var TOOL_FEATURE = { defence: 'campaign_defence', vendor: 'third_parties', simulator: 'rehearsal' };
+  var TOOL_FEATURE = { defence: 'campaign_defence', vendor: 'third_parties', simulator: 'rehearsal', claims: 'claims_watch' };
   var PLAN = null;
   function locked(f) { return !!(f && PLAN && PLAN.tiersOn && (PLAN.locked || []).indexOf(f) !== -1); }
   function upgrade(f) {
@@ -318,7 +329,7 @@
     if (D.profile && D.profile.complete === false) { renderGate(); return; }
     render();
     if (D.profile && !D.profile.revenueBandSet) bandModal();
-    loadBriefing(); loadCampaigns(); loadHistory();
+    loadNextSends(); loadBriefing(); loadCampaigns(); loadHistory();
   }
 
   // ── render ──
@@ -327,7 +338,7 @@
     var changed = whatChanged(), first = firstRun();
     // The scoreboard leads, then Case Twin and what to do next
     root.innerHTML =
-      portalHead() + toolsNav() + changed + scoreboard() +
+      portalHead() + nextSendsCard() + toolsNav() + changed + scoreboard() +
       (st.detail ? '<div class="sw-det"><div class="sw-det-tiles">' + heroTiles() + '</div>' + '<div class="sw-open"><div class="sw-lbl">Score trend</div><div id="sw-spark"></div></div>' + clustersCard() + '</div>' : '') +
       (first ? first : twinCard() + startHere()) + noticedCard() +
       '<div class="sw-quiet">' + expiryCard() + briefingCard() + listValueCard() + '</div>' +
@@ -416,18 +427,129 @@
       '<a href="' + esc(link('/exposure-algorithm.html')) + '">Method</a></nav></header>';
   }
 
+  function toolTile(t, group, i) {
+    var f = TOOL_FEATURE[t.k], lock = locked(f);
+    var need = lock && PLAN.features && PLAN.features[f] ? PLAN.features[f].needsName : '';
+    return '<button class="sw-nt' + (lock ? ' sw-nt-lock' : '') + '" style="--i:' + i + '" ' + (lock ? 'data-act="upgrade" data-f="' + esc(f) + '"' : 'data-act="tool" data-u="' + esc(t.u) + '"') + ' title="' + esc((group ? group + ': ' : '') + t.d + (lock ? ' (' + need + ' plan)' : '')) + '">' +
+      '<span class="sw-nt-l">' + esc(t.l) + (lock ? ' <span class="sw-nt-plan">' + esc(need) + '</span>' : '') + '</span><span class="sw-nt-d">' + esc(t.s || t.d) + '</span></button>';
+  }
   function toolsNav() {
     // One bar, in the order of the groups. Each tile: name and what it's for.
-    // On load a light passes along the bar once (CSS, sw-nt-sweep)
+    // On load a light passes along the bar once (CSS, sw-nt-sweep).
+    // The last tile, More, opens a second row with the tools used less often.
     var i = 0;
-    return '<nav class="sw-tools" aria-label="Tools">' + TOOL_GROUPS.map(function (g) {
-      return g.tools.map(function (t) {
-        var f = TOOL_FEATURE[t.k], lock = locked(f);
-        var need = lock && PLAN.features && PLAN.features[f] ? PLAN.features[f].needsName : '';
-        return '<button class="sw-nt' + (lock ? ' sw-nt-lock' : '') + '" style="--i:' + (i++) + '" ' + (lock ? 'data-act="upgrade" data-f="' + esc(f) + '"' : 'data-act="tool" data-u="' + esc(t.u) + '"') + ' title="' + esc(g.l + ': ' + t.d + (lock ? ' (' + need + ' plan)' : '')) + '">' +
-          '<span class="sw-nt-l">' + esc(t.l) + (lock ? ' <span class="sw-nt-plan">' + esc(need) + '</span>' : '') + '</span><span class="sw-nt-d">' + esc(t.s || t.d) + '</span></button>';
-      }).join('');
-    }).join('') + '</nav>';
+    var bar = '<nav class="sw-tools' + (st.moreSeen ? ' quiet' : '') + '" aria-label="Tools">' + TOOL_GROUPS.map(function (g) {
+      return g.tools.map(function (t) { return toolTile(t, g.l, i++); }).join('');
+    }).join('') +
+      '<button class="sw-nt sw-nt-more' + (st.more ? ' on' : '') + '" style="--i:' + (i++) + '" data-act="more" aria-expanded="' + !!st.more + '" aria-controls="sw-more" title="Third parties, Regulator simulator and Claims watch">' +
+      '<span class="sw-nt-l">More <span class="sw-nt-chev" aria-hidden="true">' + (st.more ? '⌃' : '⌄') + '</span></span><span class="sw-nt-d">Suppliers, rehearsal, claims</span></button></nav>';
+    var more = st.more ? '<div class="sw-more" id="sw-more">' + MORE_TOOLS.map(function (t, j) { return toolTile(t, '', j); }).join('') + '</div>' : '';
+    return '<div class="sw-tools-w">' + bar + more + '</div>';
+  }
+
+  // ── Your next sends: this week's scheduled emails, each with one call ──
+  // NS: null (loading), { error }, or the /api/connections?action=next-sends answer.
+  // RUN: per email (sourceRef), a check run from here: { busy, step, error, call, label, headline, checkId }
+  var NS = null, RUN = {}, NS_LABEL = { go: 'Go', fix_first: 'Fix first', hold: 'Hold', unchecked: 'Not checked' };
+  var CALL_RANK = { go: 0, fix_first: 1, hold: 2 };
+  function nsWhen(s) {
+    var d = new Date(s); if (isNaN(d)) return '';
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 864e5);
+    var t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return (day === 0 ? 'Today' : day === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) + ', ' + t;
+  }
+  function nsRow(r) {
+    var run = RUN[r.sourceRef] || {}, state = run.call || r.state, label = run.label || (run.call ? NS_LABEL[run.call] : r.label);
+    var head = run.headline || r.headline, checkId = run.checkId || r.checkId;
+    var meta = [r.providerName, nsWhen(r.sendAt), r.list ? 'to ' + r.list : ''].filter(Boolean).join(' · ');
+    var acts;
+    if (run.busy) acts = '<span class="sw-ns-busy"><span class="sw-spin sm"></span>' + esc(run.step || 'Checking…') + '</span>';
+    else if (state === 'unchecked') acts = '<button class="sw-btn o" data-act="ns-check" data-ref="' + esc(r.sourceRef) + '">Check it</button>';
+    else acts = (checkId ? '<button class="sw-btn q" data-act="tool" data-u="/ai-checker.html" data-q="checkId=' + esc(encodeURIComponent(checkId)) + '">' + (state === 'go' ? 'See the check' : 'See what to fix') + '</button>' : '') +
+      '<button class="sw-link" data-act="ns-check" data-ref="' + esc(r.sourceRef) + '">Check again</button>';
+    return '<div class="sw-ns-row s-' + esc(state) + '" data-ref="' + esc(r.sourceRef) + '">' +
+      '<span class="sw-ns-call c-' + esc(state) + '">' + esc(run.busy ? 'Checking' : label) + '</span>' +
+      '<div class="sw-row-main"><div class="sw-row-t">' + esc(r.name) + '</div><div class="sw-row-s">' + esc(meta) + '</div>' +
+      (run.error ? '<div class="sw-ns-err">' + esc(run.error) + '</div>' : head && !run.busy ? '<div class="sw-ns-why">' + esc(head) + '</div>' : '') + '</div>' +
+      '<div class="sw-ns-act">' + acts + '</div></div>';
+  }
+  function nextSendsCard() {
+    var title = 'Your next sends', box;
+    if (!NS) box = pnlHead(title, 'Reading what you have scheduled…') + '<div class="sw-ld"><div class="sw-spin"></div></div>';
+    else if (NS.error) box = pnlHead(title, '') + '<div class="sw-empty">Your scheduled emails couldn\'t be read just now (' + esc(NS.error) + '). <button class="sw-link" data-act="ns-reload">Try again</button></div>';
+    else if (!(NS.connections || []).length) {
+      box = '<div class="sw-ns-intro"><div><div class="sw-lbl">Your next sends</div><div class="sw-h2">See every email before it goes out</div>' +
+        '<div class="sw-hs">Connect Klaviyo, Mailchimp or HubSpot and each email you schedule shows here with Go, Fix first or Hold, checked against the words, the list it goes to and the pages it links to. Read-only: Sendwize never sends or changes anything.</div></div>' +
+        '<button class="sw-btn o big" data-act="tool" data-u="/ai-checker.html" data-q="drafts=1">Connect your email platform</button></div>';
+    } else {
+      var rows = NS.sends || [], c = {}, names = (NS.connections || []).map(function (x) { return x.name; });
+      // Counted here, so a check run from this card moves the totals too
+      rows.forEach(function (r) { var run = RUN[r.sourceRef], k = (run && run.call) || r.state; c[k] = (c[k] || 0) + 1; });
+      var un = rows.filter(function (r) { var run = RUN[r.sourceRef]; return !(run && (run.call || run.busy)) && r.state === 'unchecked'; }).length;
+      var chips = ['hold', 'fix_first', 'go', 'unchecked'].filter(function (k) { return c[k]; }).map(function (k) { return '<span class="sw-ns-n c-' + k + '">' + c[k] + ' ' + esc(NS_LABEL[k]) + '</span>'; }).join('');
+      var right = '<div class="sw-ns-top">' + chips + (un > 1 ? '<button class="sw-btn o" data-act="ns-check-all">Check all ' + un + '</button>' : '') + '</div>';
+      var sub = 'Scheduled in the next ' + (NS.days || 7) + ' days on ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]);
+      var foot = [];
+      if (NS.later) foot.push(plural(NS.later, 'more email') + ' scheduled after that');
+      if (NS.drafts) foot.push(plural(NS.drafts, 'draft') + ' not scheduled yet');
+      box = pnlHead(title, esc(sub), right) +
+        (rows.length ? '<div class="sw-ns-list">' + rows.map(nsRow).join('') + '</div>'
+          : '<div class="sw-empty">Nothing is scheduled to send in the next ' + (NS.days || 7) + ' days. When you schedule an email it appears here with its call.</div>') +
+        ((NS.errors || []).length ? '<div class="sw-ns-err">' + NS.errors.map(function (e) { return esc(e.error); }).join(' ') + '</div>' : '') +
+        '<div class="sw-ns-foot"><span>' + esc(foot.join(' · ')) + '</span><button class="sw-link" data-act="tool" data-u="/ai-checker.html" data-q="drafts=1">All drafts and scheduled emails</button></div>';
+    }
+    return '<section class="sw-pnl sw-ns" id="sw-ns" aria-label="Your next sends">' + box + '</section>';
+  }
+  function redrawNs() { var el = $('#sw-ns'); if (el) el.outerHTML = nextSendsCard(); }
+  async function loadNextSends() {
+    try { NS = await api('/api/connections?action=next-sends&userId=' + encodeURIComponent(userId)); }
+    catch (e) { NS = { error: e.message }; }
+    redrawNs();
+  }
+  // The same check the Copy checker runs on a pulled email: the words
+  // (analyze-copy, linked to the email by sourceRef) beside the list and
+  // the linked pages (presend). The worst of the three is the call.
+  async function checkSend(ref) {
+    var r = ((NS && NS.sends) || []).filter(function (x) { return x.sourceRef === ref; })[0];
+    if (!r || (RUN[ref] && RUN[ref].busy)) return;
+    var run = RUN[ref] = { busy: true, step: 'Reading the email from ' + r.providerName + '…' };
+    redrawNs();
+    try {
+      var j = await api('/api/connections?action=draft&userId=' + encodeURIComponent(userId), { method: 'POST', body: { userId: userId, provider: r.provider, id: r.id } });
+      var e = j.email || {};
+      var copy = ((e.previewText ? 'Preview text: ' + e.previewText + '\n\n' : '') + (e.text || '')).trim();
+      if (!copy) throw new Error('The email has no text yet. Add the content in ' + r.providerName + ', then check it.');
+      run.step = 'Checking the words, the list and the linked pages…'; redrawNs();
+      var both = await Promise.all([
+        api('/api/analyze-copy', { method: 'POST', body: { userId: userId, contentType: 'email', content: copy, subject: e.subject || '', from: e.from || '', campaignName: j.checkName || r.name, sourceRef: j.sourceRef, autoFix: true, sendingContext: { senderRelationship: 'direct' } } }),
+        api('/api/connections?action=presend&userId=' + encodeURIComponent(userId), { method: 'POST', body: { userId: userId, listName: e.list || '', links: e.links || [], copy: copy.slice(0, 6000), sourceRef: j.sourceRef } }).catch(function () { return null; }),
+      ]);
+      var a = both[0], p = both[1] || {};
+      var copyCall = a.sendCall && a.sendCall.verdict;
+      if (!copyCall) throw new Error('The copy check didn\'t finish. Try again in a minute.');
+      var parts = [['the words', copyCall], ['the list', p.audience && p.audience.checked ? p.audience.call : null], ['the linked pages', p.pages && p.pages.checked ? p.pages.call : null]];
+      var known = parts.filter(function (x) { return x[1]; }), missing = parts.filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
+      var worst = known.reduce(function (w, x) { return CALL_RANK[x[1]] > CALL_RANK[w] ? x[1] : w; }, 'go');
+      var blame = known.filter(function (x) { return x[1] === worst && worst !== 'go'; }).map(function (x) { return x[0]; });
+      var and = function (xs) { return xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; };
+      var head = worst === 'hold' ? 'Hold this send. Something in ' + and(blame) + ' could put the campaign at risk.'
+        : worst === 'fix_first' ? 'Fix ' + and(blame) + ' first, then send.'
+          : missing.length ? 'Go on ' + and(known.map(function (x) { return x[0]; })) + '.' : 'Go. The words, the list and the linked pages all check out.';
+      if (missing.length) head += ' Not checked: ' + and(missing) + '.';
+      RUN[ref] = { call: worst, label: NS_LABEL[worst], headline: head, checkId: a.sourceRecordId || null };
+    } catch (err) {
+      RUN[ref] = { error: 'Couldn\'t check it: ' + err.message };
+    }
+    redrawNs();
+  }
+  async function checkAllSends() {
+    var refs = ((NS && NS.sends) || []).filter(function (r) { return r.state === 'unchecked' && !(RUN[r.sourceRef] && RUN[r.sourceRef].call); }).map(function (r) { return r.sourceRef; });
+    // One at a time, so a plan's monthly check limit stops cleanly
+    for (var i = 0; i < refs.length; i++) {
+      await checkSend(refs[i]);
+      if (RUN[refs[i]] && RUN[refs[i]].error && /limit|upgrade|plan/i.test(RUN[refs[i]].error)) break;
+    }
   }
 
   // New accounts: three first checks instead of a page of empty cards
@@ -1284,7 +1406,11 @@
     if (a === 'close' && t !== ev.target && t.classList.contains('sw-ov')) return; // clicks inside a modal
     var fx = t.closest('.sw-fx'), id = t.getAttribute('data-id') || (fx && fx.getAttribute('data-id'));
     switch (a) {
-      case 'tool': go(t.getAttribute('data-u')); break;
+      case 'tool': go(t.getAttribute('data-u'), t.getAttribute('data-q') || ''); break;
+      case 'more': st.more = !st.more; st.moreSeen = true; var tw = $('.sw-tools-w'); if (tw) tw.outerHTML = toolsNav(); break;
+      case 'ns-check': checkSend(t.getAttribute('data-ref')); break;
+      case 'ns-check-all': checkAllSends(); break;
+      case 'ns-reload': NS = null; redrawNs(); loadNextSends(); break;
       case 'upgrade': upgrade(t.getAttribute('data-f')); break;
       case 'reload': ev.preventDefault(); load(); break;
       case 'why': why(id); break;

@@ -32,6 +32,7 @@
 //   AlertsJson (long), HistoryJson (long), Evidence (long)
 // ─────────────────────────────────────────────────────────────
 import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
+import { setCors } from './_cors.js';
 import { atFetch, fq } from './_airtable.js';
 import { checkLimit } from './_limits.js';
 import { redis, redisConfigured } from './_redis.js';
@@ -381,7 +382,7 @@ async function handleMatch(req, res) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

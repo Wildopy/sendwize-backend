@@ -13,6 +13,10 @@
       "schedule": "0 8 * * 1"
     },
     {
+      "path": "/api/digest?action=monthly",
+      "schedule": "0 9 1-3 * *"
+    },
+    {
       "path": "/api/exposure?action=assess-pending",
       "schedule": "30 2 * * *"
     },
@@ -92,6 +96,31 @@
     }
   },
   "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://sendwize.co.uk https://www.sendwize.co.uk https://new-mvp-v2.webflow.io"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        }
+      ]
+    },
     {
       "source": "/g.js",
       "headers": [

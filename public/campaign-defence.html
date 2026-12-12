@@ -624,28 +624,31 @@ function prefillFromCopyChecker(){
 function soHtml(d,isBld){
   const so=d.signoff;
   let h='';
-  if(so&&so.status==='awaiting'&&!so.expired)h=`<div class="so-box wait"><b>Waiting for ${E(so.approverName||so.approverEmail)}</b> (${E(so.approverEmail)}) since ${fDT(so.requestedAt)}. ${so.flaggedCount?so.flaggedCount+' item'+(so.flaggedCount!==1?'s':'')+' flagged for them, '+so.clearCount+' clear.':'Everything was clear.'} <button class="link" onclick="soCancel()" style="color:inherit;text-decoration:underline;background:none;border:none;cursor:pointer;font:inherit">Withdraw</button></div>`;
-  else if(so&&so.status==='awaiting'&&so.expired)h=`<div class="so-box">The sign-off link sent to ${E(so.approverEmail)} has expired. Send it again.</div>`;
+  if(so&&so.status==='awaiting'&&!so.expired)h=`<div class="so-box wait"><b>Waiting for ${E(so.approverName||so.approverEmail||'sign-off')}</b> (${E([so.approverEmail,so.slack?'in Slack':''].filter(Boolean).join(', '))}) since ${fDT(so.requestedAt)}. ${so.flaggedCount?so.flaggedCount+' item'+(so.flaggedCount!==1?'s':'')+' flagged for them, '+so.clearCount+' clear.':'Everything was clear.'} <button class="link" onclick="soCancel()" style="color:inherit;text-decoration:underline;background:none;border:none;cursor:pointer;font:inherit">Withdraw</button></div>`;
+  else if(so&&so.status==='awaiting'&&so.expired)h=`<div class="so-box">The sign-off link sent to ${E(so.approverEmail||'Slack')} has expired. Send it again.</div>`;
   else if(so&&so.status==='returned')h=`<div class="so-box ret"><b>Sent back by ${E(so.decidedBy||'')}</b> on ${fDT(so.decidedAt)}${so.decisionNote?': '+E(so.decisionNote):''}. Make the changes, rebuild if needed, then send it again.</div>`;
   else if(so&&so.status==='approved')h=`<div class="so-box ok"><b>Signed off by ${E(so.decidedBy||'')}</b> on ${fDT(so.decidedAt)}${so.decisionNote?'. Note: '+E(so.decisionNote):''}</div>`;
   if(isBld)h+=`<div id="soForm" hidden><div class="so-form">
     <div class="fg"><label for="soName">Approver's name</label><input id="soName" maxlength="80" placeholder="e.g. Priya Shah" value="${E(so?.approverName||'')}"></div>
-    <div class="fg"><label for="soEmail">Approver's email</label><input id="soEmail" type="email" placeholder="priya@yourbrand.co.uk" value="${E(so?.approverEmail||'')}"></div>
+    <div class="fg"><label for="soEmail">Approver's email</label><input id="soEmail" type="email" placeholder="priya@yourbrand.co.uk" value="${E(so?.approverEmail||'')}"><div class="hint">Optional when it goes to Slack.</div></div>
+    <div class="fg full"><label class="check" style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" id="soSlack" checked style="margin-top:3px"> Post it to our Slack channel too, with Approve and Send back buttons (needs Slack connected in <a href="/profile.html?userId=${encodeURIComponent(U)}#alerts" style="color:var(--o)">Settings</a>)</label></div>
     <div class="fg full"><label for="soNote">Note for them (optional)</label><textarea id="soNote" class="short" maxlength="1000" placeholder="e.g. Goes out Friday 9am. The study for the redness claim is attached."></textarea></div>
     <div class="fg"><label for="soEnds">Offer ends (optional)</label><input id="soEnds" type="date" value="${E(d.OfferEndsAt||'')}"><div class="hint">If you leave this blank we'll read it from the copy ("ends Sunday"). After that date we check the offer has come down.</div></div>
-    <div class="fg full" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-o" id="soSend" onclick="soSend()">Send sign-off email</button><span class="hint" style="margin:0">They'll see every check, with only the flagged ones to read. The link works once and lasts 14 days.</span></div>
+    <div class="fg full" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-o" id="soSend" onclick="soSend()">Send for sign-off</button><span class="hint" style="margin:0">They'll see every check, with only the flagged ones to read. The link works once and lasts 14 days.</span></div>
   </div></div>`;
   return h;
 }
 function soOpen(){const f=$('soForm');if(f){f.hidden=!f.hidden;if(!f.hidden)$('soName')?.focus();}}
 async function soSend(){
   const b=$('soSend');b.disabled=true;b.textContent='Sending…';
-  try{const r=await swFetch(`${A}/api/submit-check?action=signoff-request`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:U,dossierId:CID,approverName:$('soName').value.trim(),approverEmail:$('soEmail').value.trim(),note:$('soNote').value.trim(),offerEndsAt:$('soEnds').value})});
+  try{const r=await swFetch(`${A}/api/submit-check?action=signoff-request`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:U,dossierId:CID,approverName:$('soName').value.trim(),approverEmail:$('soEmail').value.trim(),note:$('soNote').value.trim(),offerEndsAt:$('soEnds').value,slack:!!$('soSlack')?.checked})});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'HTTP '+r.status);
-    if(j.emailSent)toast('Sign-off email sent','ok');
+    if(j.emailSent&&j.slackSent)toast('Sent by email and posted in Slack','ok');
+    else if(j.slackSent)toast('Posted in Slack for sign-off','ok');
+    else if(j.emailSent)toast($('soSlack')?.checked&&!j.slackConnected?'Sign-off email sent. Connect Slack in Settings to post there too.':'Sign-off email sent','ok');
     else if(j.link){toast('The email could not be sent. Copy the link from the timeline note and send it yourself.','er');try{await navigator.clipboard.writeText(j.link);toast('Email failed, so the link is copied: paste it to your approver','er');}catch{}}
     loadCF(CID,true);
-  }catch(e){toast(e.message,'er');b.disabled=false;b.textContent='Send sign-off email';}
+  }catch(e){toast(e.message,'er');b.disabled=false;b.textContent='Send for sign-off';}
 }
 async function soCancel(){try{await swFetch(`${A}/api/submit-check?action=signoff-cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:U,dossierId:CID})});toast('Sign-off request withdrawn');loadCF(CID,true);}catch(e){toast(e.message,'er');}}
 function offerHtml(d,isLive){

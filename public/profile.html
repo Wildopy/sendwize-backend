@@ -194,6 +194,22 @@ body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--bg);color:v
       <span class="hint">Used only to estimate the business cost of an advertising or pricing finding (an ad withdrawn, customers refunded). Never presented as a fine.</span>
     </div>
 
+    <div class="card" id="alerts">
+      <div class="card-title">Alerts</div>
+      <span class="hint" style="font-size:13px;color:var(--tm);display:block;margin-bottom:14px">Where Sendwize tells you when something needs you, without you having to open it.</span>
+      <label class="chk-label" style="margin:0 0 14px"><input type="checkbox" id="alEmail" checked> Email me<span id="alTo" style="color:var(--mu)"></span></label>
+      <div class="fg">
+        <label for="alSlack">Slack channel webhook</label>
+        <input type="url" class="fi" id="alSlack" placeholder="https://hooks.slack.com/services/…" autocomplete="off">
+        <span class="hint" id="alSlackHint">In Slack, add the Incoming Webhooks app to the channel your team uses for campaigns, then paste its webhook URL here.</span>
+      </div>
+      <div id="alEvents" style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn-save" style="width:auto;padding:10px 18px;margin:0" id="alSave" onclick="saveAlerts()">Save alerts</button>
+        <button class="btn-save" style="width:auto;padding:10px 18px;margin:0;background:var(--w);color:var(--t);border:1px solid var(--b)" id="alTest" onclick="testAlerts()">Send a test</button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">House rules</div>
       <span class="hint" style="font-size:13px;color:var(--tm)">Your sector above decides which regulator rules every copy check uses. Add your own rules too: words never to use, wording that must appear, and claims you have already proved.</span>
@@ -320,6 +336,58 @@ function showToast(msg,type){
 }
 
 loadProfile();
+
+// ── Alerts ────────────────────────────────────────────────────
+var AL=null;
+async function loadAlerts(){
+  if(!userId)return;
+  try{
+    var r=await swFetch(AU+'/api/profile?action=alerts&userId='+encodeURIComponent(userId));
+    var j=await r.json();if(!r.ok)throw new Error(j.error);
+    renderAlerts(j);
+    if(location.hash==='#alerts')setTimeout(function(){document.getElementById('alerts').scrollIntoView({behavior:'smooth'});},200);
+  }catch(e){document.getElementById('alEvents').innerHTML='<span class="hint">Could not load alerts.</span>';}
+}
+function renderAlerts(j){
+  AL=j.alerts;
+  document.getElementById('alEmail').checked=!!AL.email;
+  document.getElementById('alTo').textContent=j.sendsTo?' at '+j.sendsTo:'';
+  var sl=document.getElementById('alSlack');sl.value='';
+  sl.placeholder=AL.slack?'Connected ('+AL.slackMask+'). Paste a new URL to change it.':'https://hooks.slack.com/services/…';
+  document.getElementById('alSlackHint').innerHTML=AL.slack?'Slack is connected. <a href="#" onclick="removeSlack();return false" style="color:var(--o)">Disconnect Slack</a>':'In Slack, add the Incoming Webhooks app to the channel your team uses for campaigns, then paste its webhook URL here.';
+  var box=document.getElementById('alEvents');box.innerHTML='';
+  Object.keys(AL.labels).forEach(function(k){
+    var l=document.createElement('label');l.className='chk-label';
+    var c=document.createElement('input');c.type='checkbox';c.dataset.ev=k;c.checked=AL.events[k]!==false;
+    l.appendChild(c);l.appendChild(document.createTextNode(' '+AL.labels[k]));box.appendChild(l);
+  });
+}
+async function saveAlerts(extra){
+  var btn=document.getElementById('alSave');btn.disabled=true;
+  var events={};document.querySelectorAll('#alEvents input').forEach(function(c){events[c.dataset.ev]=c.checked;});
+  var alerts={email:document.getElementById('alEmail').checked,events:events};
+  var w=document.getElementById('alSlack').value.trim();if(w)alerts.slackWebhook=w;
+  if(extra)Object.keys(extra).forEach(function(k){alerts[k]=extra[k];});
+  try{
+    var r=await swFetch(AU+'/api/profile?action=alerts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:userId,alerts:alerts})});
+    var j=await r.json();if(!r.ok)throw new Error(j.error||'Could not save');
+    renderAlerts(j);showToast('Alerts saved','ok');return true;
+  }catch(e){showToast(e.message,'er');return false;}
+  finally{btn.disabled=false;}
+}
+function removeSlack(){saveAlerts({slackWebhook:''});}
+async function testAlerts(){
+  var b=document.getElementById('alTest');b.disabled=true;b.textContent='Sending\u2026';
+  try{
+    if(!(await saveAlerts()))return;
+    var r=await swFetch(AU+'/api/profile?action=alerts-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:userId})});
+    var j=await r.json();if(!r.ok)throw new Error(j.error||'Could not send');
+    var done=[j.email.sent&&'email',j.slack.sent&&'Slack'].filter(Boolean);
+    showToast(done.length?'Test sent by '+done.join(' and '):'Nothing sent: '+(j.slack.reason||j.email.reason),done.length?'ok':'er');
+  }catch(e){showToast(e.message,'er');}
+  finally{b.disabled=false;b.textContent='Send a test';}
+}
+loadAlerts();
 </script>
 </body>
 </html>
