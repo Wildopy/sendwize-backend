@@ -1055,12 +1055,14 @@
     presend = null; presendPending = false;
     if (currentContentType !== 'email' && currentContentType !== 'sms') return null;
     var listName = (document.getElementById('listPick') || {}).value || (pulled && pulled.list) || '';
-    var links = pulled && pulledMatches(copy, document.getElementById('subjectLine').value.trim()) ? pulled.links : linksIn(copy);
+    var same = pulled && pulledMatches(copy, document.getElementById('subjectLine').value.trim());
+    var links = same ? pulled.links : linksIn(copy);
     if (!listName && !links.length && !pulled) return null;
     presendPending = true;
+    // sourceRef: the dashboard's "Your next sends" shows this email's whole call
     return swFetch(APP_URL + '/api/connections?action=presend&userId=' + encodeURIComponent(userId), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: userId, listName: listName, links: links, copy: copy.slice(0, 6000) }),
+      body: JSON.stringify({ userId: userId, listName: listName, links: links, copy: copy.slice(0, 6000), sourceRef: same ? pulled.sourceRef : undefined }),
     }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }); })
       .then(function(j) { presend = j; })
       .catch(function(e) { presend = { error: e.message }; })
