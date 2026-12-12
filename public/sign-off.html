@@ -61,6 +61,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--tm)}
   // The token lives in the #fragment so it never reaches a server log
   const m=location.hash.match(/[#&]t=([A-Za-z0-9_-]+)/);
   const TOKEN=m?m[1]:null;
+  // From the Slack buttons: the choice is made, the approver confirms with their name
+  const PICK=(location.hash.match(/[#&]d=(approve|return)/)||[])[1]||null;
   try{history.replaceState(null,'',location.pathname);}catch(e){}
   let S=null;
 
@@ -112,6 +114,12 @@ details summary{cursor:pointer;font-size:13px;color:var(--tm)}
     </div>`;
     $('bOk').onclick=()=>decide('approve');
     $('bBack').onclick=()=>decide('return');
+    if(PICK){
+      $('decide').scrollIntoView({behavior:'smooth',block:'center'});
+      $(PICK==='approve'?'bOk':'bBack').style.boxShadow='0 0 0 3px rgba(234,115,23,.35)';
+      const f=PICK==='return'&&$('who').value?$('dn'):$('who');
+      setTimeout(()=>f.focus({preventScroll:true}),400);
+    }
   }
 
   async function decide(decision){
@@ -124,7 +132,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--tm)}
     ['bOk','bBack'].forEach(id=>$(id).disabled=true);
     $(decision==='approve'?'bOk':'bBack').textContent=decision==='approve'?'Approving…':'Sending…';
     try{
-      const j=await post('signoff-decide',{decision,name:who,note,confirmHold:!!(hold&&hold.checked)});
+      const j=await post('signoff-decide',{decision,name:who,note,confirmHold:!!(hold&&hold.checked),via:PICK?'slack':''});
       $('app').innerHTML=decision==='approve'
         ?`<div class="card done"><div class="big">Approved</div><p class="sub" style="margin-top:8px">${E(S.campaignTitle)} is signed off by ${E(who)}, ${new Date(j.decidedAt).toLocaleString('en-GB')}. The team has been told.</p>${j.approvalHash?`<p class="hint" style="margin-top:12px">Record fingerprint ${E(j.approvalHash.match(/.{1,4}/g).join(' '))}</p>`:''}</div>`
         :`<div class="card done"><div class="big">Sent back</div><p class="sub" style="margin-top:8px">The team has your note and will send it again once it's changed.</p></div>`;

@@ -1,5 +1,10 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — submit-check.js v5.6
+// SENDWIZE — submit-check.js v5.7
+// v5.7: sign-off in Slack. When the member has a Slack webhook in their
+//   alert settings, signoff-request also posts the request to Slack with
+//   Approve and Send back buttons (they open the one-time page with the
+//   choice made), and the decision is posted back. The approver's email
+//   is optional when it goes to Slack. signoff-decide takes via: 'slack'.
 // v5.6: dossier-get returns `watch` (which connected pages are watched
 //   daily and which are not, because the member hasn't proven they own
 //   the domain). Drift checks follow the same rule (_owned-domains.js).
@@ -75,7 +80,8 @@
 import { claudeFetch, parseJson } from './_claude.js';
 import { extractClaims } from './_claims-bank.js';
 import { buildSignoffSummary, parseOfferEnd, complaintPrompt, newToken, hashToken, isToken, SIGNOFF_DAYS } from './_signoff.js';
-import { sendEmail, emailLayout, escHtml, memberEmail, isEmail } from './_email.js';
+import { sendEmail, sendSlack, emailLayout, escHtml, memberEmail, isEmail } from './_email.js';
+import { memberAlerts, signoffSlack, signoffDecidedSlack } from './_alerts.js';
 import { atFetch } from './_airtable.js';
 import { requireAuth, requireFeature, internalHeaders, CORS_HEADERS } from './_auth.js';
 import { checkLimit } from './_limits.js';
@@ -1617,8 +1623,14 @@ function signoffForApprover(rec) {
 }
 
 async function handleSignoffRequest(req, res) {
-  const { userId, dossierId, approverName = '', approverEmail = '', note = '', offerEndsAt = '' } = req.body ?? {};
-  if (!isEmail(approverEmail)) return res.status(400).json({ error: "Enter the approver's email address" });
+  const { userId, dossierId, approverName = '', approverEmail = '', note = '', offerEndsAt = '', slack = true } = req.body ?? {};
+  // Slack too (v5.6): when the member has a Slack webhook in their alert
+  // settings and hasn't turned sign-off posts off
+  const member = await memberAlerts(userId).catch(() => null);
+  const slackOn = slack !== false && !!member?.alerts.slackWebhook && member.alerts.events.signoffSlack;
+  const hasEmail = isEmail(approverEmail);
+  if (approverEmail && !hasEmail) return res.status(400).json({ error: "That approver's email address doesn't look right" });
+  if (!hasEmail && !slackOn) return res.status(400).json({ error: member?.alerts.slackWebhook ? "Enter the approver's email address" : "Enter the approver's email address, or connect Slack in Settings to send it there" });
   const rec = await loadDossier(dossierId);
   if (!rec || rec.fields.UserID !== userId) return res.status(404).json({ error: 'Defence record not found' });
   const f = rec.fields;
@@ -1629,7 +1641,7 @@ async function handleSignoffRequest(req, res) {
   const now = new Date();
   const summary = buildSignoffSummary(f);
   const so = {
-    status: 'awaiting', approverName: String(approverName).slice(0, 80), approverEmail: approverEmail.trim(),
+    status: 'awaiting', approverName: String(approverName).slice(0, 80), approverEmail: hasEmail ? approverEmail.trim() : '',
     requestedBy: f.OwnerName || '', requestedAt: now.toISOString(), note: String(note).slice(0, 1000),
     expiresAt: new Date(now.getTime() + SIGNOFF_DAYS * 86400000).toISOString(), tokenHash: hashToken(token),
     flaggedCount: summary.flaggedCount, clearCount: summary.clearCount,
@@ -1642,12 +1654,16 @@ async function handleSignoffRequest(req, res) {
     + (so.note ? `<p style="color:#555;font-size:14px;margin:0 0 12px;border-left:3px solid #eee;padding-left:10px">${escHtml(so.note)}</p>` : '')
     + `<p style="color:#555;font-size:14px;margin:0 0 8px">${summary.clearCount} of ${summary.items.length} checks are a clear Go.${flagged.length ? ` ${flagged.length === 1 ? 'One needs' : `${flagged.length} need`} your attention:` : ''}</p>`
     + flagged.map(i => `<div style="font-size:14px;margin:0 0 6px"><b>${escHtml(i.label)}</b>: ${escHtml(i.detail)}</div>`).join('');
-  const mail = await sendEmail({
+  const link = `${SIGNOFF_PAGE}#t=${token}`;
+  const mail = hasEmail ? await sendEmail({
     to: so.approverEmail, subject: `Sign-off needed: ${f.CampaignTitle || 'campaign'}`,
-    html: emailLayout({ heading: 'Campaign sign-off', bodyHtml, ctaText: 'Review and sign off', ctaUrl: `${SIGNOFF_PAGE}#t=${token}`, footnote: `This link works once and expires on ${so.expiresAt.slice(0, 10)}. Not legal advice.` }),
-  });
-  await addEvent(rec.id, f, { type: 'signoff_requested', title: `Sent to ${so.approverName || so.approverEmail} for sign-off`, detail: `${summary.flaggedCount} of ${summary.items.length} checks flagged for the approver.${mail.sent ? '' : ' The email could not be sent; share the link instead.'}` });
-  return res.json({ success: true, signoff: signoffForOwner({ SignoffJson: JSON.stringify(so) }), emailSent: mail.sent, link: mail.sent ? undefined : `${SIGNOFF_PAGE}#t=${token}` });
+    html: emailLayout({ heading: 'Campaign sign-off', bodyHtml, ctaText: 'Review and sign off', ctaUrl: link, footnote: `This link works once and expires on ${so.expiresAt.slice(0, 10)}. Not legal advice.` }),
+  }) : { sent: false };
+  const posted = slackOn ? await sendSlack(member.alerts.slackWebhook, signoffSlack({ title: f.CampaignTitle, requestedBy: so.requestedBy, approverName: so.approverName, summary, note: so.note, link, expiresAt: so.expiresAt })) : { sent: false };
+  if (posted.sent) await patchOptional(rec.id, { SignoffJson: JSON.stringify({ ...so, slack: true }) });
+  const where = [mail.sent && 'by email', posted.sent && 'in Slack'].filter(Boolean).join(' and ');
+  await addEvent(rec.id, f, { type: 'signoff_requested', title: `Sent to ${so.approverName || so.approverEmail || 'the team'} for sign-off${where ? ` ${where}` : ''}`, detail: `${summary.flaggedCount} of ${summary.items.length} checks flagged for the approver.${where ? '' : ' Neither the email nor the Slack post could be sent; share the link instead.'}${hasEmail && !mail.sent && posted.sent ? ' The email could not be sent.' : ''}${slackOn && !posted.sent && mail.sent ? ' The Slack post could not be sent.' : ''}` });
+  return res.json({ success: true, signoff: signoffForOwner({ SignoffJson: JSON.stringify({ ...so, slack: posted.sent }) }), emailSent: mail.sent, slackSent: posted.sent, slackConnected: !!member?.alerts.slackWebhook, link: mail.sent || posted.sent ? undefined : link });
 }
 
 async function handleSignoffCancel(req, res) {
@@ -1688,7 +1704,7 @@ async function callHandler(fn, body) {
 }
 
 async function handleSignoffDecide(req, res) {
-  const { token, decision, name = '', note = '', confirmHold = false } = req.body ?? {};
+  const { token, decision, name = '', note = '', confirmHold = false, via = '' } = req.body ?? {};
   if (!['approve', 'return'].includes(decision)) return res.status(400).json({ error: 'Choose approve or send back' });
   const who = String(name).trim().slice(0, 80);
   if (!who) return res.status(400).json({ error: 'Type your name so the record shows who signed off' });
@@ -1703,7 +1719,9 @@ async function handleSignoffDecide(req, res) {
   if (decision === 'return' && !String(note).trim()) return res.status(400).json({ error: 'Add a note saying what needs to change' });
 
   const now = new Date().toISOString();
-  const by = `${who} (${so.approverEmail})`;
+  // The Slack buttons open the page with the choice made (via: 'slack')
+  const fromSlack = via === 'slack' || !so.approverEmail;
+  const by = fromSlack ? `${who} (from the Slack link)` : `${who} (${so.approverEmail})`;
   // Use the token once, before anything else, so a double click can't approve twice
   await patchDossier(rec.id, { SignoffTokenHash: '' });
 
@@ -1720,10 +1738,13 @@ async function handleSignoffDecide(req, res) {
   const next = { ...so, status: decision === 'approve' ? 'approved' : 'returned', decidedAt: now, decidedBy: by, decisionNote: String(note).slice(0, 1000), heldConfirmed: !!(summary.hold && confirmHold), tokenHash: '' };
   await patchDossier(rec.id, { SignoffJson: JSON.stringify(next) });
   await addEvent(rec.id, fresh.fields, decision === 'approve'
-    ? { type: 'signoff_approved', title: `Signed off by ${who}`, detail: `${so.approverEmail} approved by emailed sign-off link${summary.hold ? ', confirming the copy-check Hold' : ''}.${note ? ` Note: ${String(note).slice(0, 400)}` : ''}${approval?.approvalHash ? ` Fingerprint ${approval.approvalHash.slice(0, 12)}…` : ''}` }
+    ? { type: 'signoff_approved', title: `Signed off by ${who}`, detail: `${fromSlack ? 'Approved from the sign-off link posted in Slack' : `${so.approverEmail} approved by emailed sign-off link`}${summary.hold ? ', confirming the copy-check Hold' : ''}.${note ? ` Note: ${String(note).slice(0, 400)}` : ''}${approval?.approvalHash ? ` Fingerprint ${approval.approvalHash.slice(0, 12)}…` : ''}` }
     : { type: 'signoff_returned', title: `Sent back by ${who}`, detail: String(note).slice(0, 600), severity: 'warning' });
 
-  const owner = await memberEmail(f.UserID);
+  const owner = await memberAlerts(f.UserID).catch(() => null);
+  if (so.slack && owner?.alerts.slackWebhook) {
+    await sendSlack(owner.alerts.slackWebhook, signoffDecidedSlack({ title: f.CampaignTitle, who, decision, note, viaSlack: fromSlack }));
+  }
   if (owner?.email) {
     await sendEmail({
       to: owner.email, replyTo: so.approverEmail,
