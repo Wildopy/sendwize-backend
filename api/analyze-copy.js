@@ -1,4 +1,11 @@
 // api/analyze-copy.js  v7.0
+// v7.1 (12 Dec 2026): Google Ads responsive search ads (contentType
+//   'googleads', body.googleAd = { headlines, descriptions, paths, finalUrl }).
+//   Code (_google-ads.js) finds conditions Google can show apart from the
+//   claim they qualify (CAP 3.9 / 3.10), Google's editorial rules and its
+//   advertiser verification for finance and gambling. The AI reviews the
+//   claims as for any other channel, asset by asset. The response carries
+//   googleAds.combinations: versions of the ad a searcher could see.
 // v7.0 (24 Nov 2026): wider rules, house rules and documents.
 //   + The rulebook (_rulebook.js): every check gets the rule sets that
 //     apply to it, picked from the business's sector, the channel and what
@@ -67,11 +74,12 @@ import { caseForIssue } from './_exposure.js';
 import { selectRules, RULEBOOK_VERSION } from './_rulebook.js';
 import { parseHouseRules, houseFindings, houseBlock, hasHouseRules, isApprovedClaim } from './_house-rules.js';
 import { readDocument } from './_doc-text.js';
+import { parseGoogleAd, parseGoogleAdText, googleAdText, googleAdsFindings, sampleCombinations, rewriteOverLimits, LIMITS as GOOGLE_LIMITS } from './_google-ads.js';
 
 // Bump when the prompt or the house rules change, so saved answers for
 // identical copy are not reused across versions.
-export const COPY_ENGINE = 'copy-7.0';
-const CHANNEL_NAMES = { email: 'Email', sms: 'SMS', push: 'Push notification', social: 'Social ad', influencer: 'Influencer post', directmail: 'Direct mail', document: 'Document' };
+export const COPY_ENGINE = 'copy-7.1';
+const CHANNEL_NAMES = { email: 'Email', sms: 'SMS', push: 'Push notification', social: 'Social ad', googleads: 'Google Ads', influencer: 'Influencer post', directmail: 'Direct mail', document: 'Document' };
 const CONTENT_TYPES = Object.keys(CHANNEL_NAMES);
 const SECTORS = ['ecommerce', 'agency', 'finance', 'healthcare', 'health', 'gambling', 'b2b', 'saas', 'media', 'charity', 'general', 'other'];
 
@@ -222,6 +230,8 @@ EMAIL: Subject line: keep energy, fix only the false element. Body: keep paragra
 SMS: Never longer than original unless STOP was missing. Keep urgency verb.
 
 SOCIAL: Hook line sacred. Hashtags preserved. Same length ±20%.
+
+GOOGLE ADS: Keep the same "Headlines:" and "Descriptions:" layout, one asset per line, same order, keeping any "H1:"/"D1:" pin. Every headline 30 characters or fewer, every description 90 or fewer, counting spaces. Fix only the assets that need it. To keep a condition with its claim, put it in the same asset or pin it ("D1: ...").
 
 PUSH: 40-60 words. Fewest words. Keep action verb.
 
@@ -562,6 +572,15 @@ DO NOT apply PECR Reg 22 or the email footer rules (opt-out, company details) un
 Check every page or slide, including footnotes, small print, charts, tables and images. In "location", say which page or slide.
 Do not write a fixedVersion: the document is too long to rewrite. Put the fix for each item in its recommendation.`,
 
+  googleads: `CHANNEL: GOOGLE ADS (responsive search ad)
+Apply: ASA CAP Code (primary), CMA/DMCCA, consumer law, plus every sector rule in the [RULES THAT APPLY] block.
+DO NOT apply PECR, opt-out, sender details or #ad rules: Google labels the ad "Sponsored" and shows the advertiser's domain.
+How the ad is shown: Google picks up to 3 headlines and up to 2 descriptions and shows them in any order. Only assets pinned to H1, H2 or D1 are sure to show. So read EACH headline and description as if it may be seen with none of the others. A claim that needs a condition must carry it in the same asset, or the condition must be pinned to H1, H2 or D1.
+Check: claims (best, No.1, cheapest, fastest), prices and savings, "free", discounts ("up to" must apply to a fair share of the range), urgency, guarantees, reviews and ratings, green and health claims, and that the display path and headlines don't promise what the final URL won't have.
+Do NOT raise Google's own editorial rules (lengths, capitals, symbols, phone numbers) or advertiser verification: Sendwize checks those by code.
+In "location", name the asset, e.g. "Headline 3" or "Description 1".
+Rewrite: follow Section 2B GOOGLE ADS rules.`,
+
   directmail: `CHANNEL: DIRECT MAIL
 Apply: UK GDPR (LI most common basis), ASA CAP Code, CMA/DMCCA.
 DO NOT apply PECR Reg 22.
@@ -642,6 +661,17 @@ function buildInfluencerContextBlock(ctx, rulesFound) {
     '[END CONTEXT]'].filter(Boolean).join('\n');
 }
 
+function buildGoogleAdsContextBlock(ad, found) {
+  if (!ad) return '';
+  const pinned = [...ad.headlines, ...ad.descriptions].filter(a => a.pin).map(a => `${a.pin}: "${a.text}"`);
+  const legal = found.filter(v => v.issue_type !== 'ad_platform');
+  return ['[GOOGLE ADS CONTEXT]',
+    `${ad.headlines.length} headlines, ${ad.descriptions.length} descriptions.`,
+    pinned.length ? `Pinned (always shown if in H1, H2 or D1): ${pinned.join(' | ')}` : 'Nothing is pinned: any headline or description may be left out.',
+    legal.length ? `Already found by Sendwize (do not repeat): ${legal.map(v => v.issue).join(' | ')}` : '',
+    '[END CONTEXT]'].filter(Boolean).join('\n');
+}
+
 function getContextViolations(ctx) {
   if (!ctx) return [];
   const violations = [];
@@ -668,8 +698,8 @@ function getContextViolations(ctx) {
 
 function mapViolationToFixType(violation) {
   if (violation._fixType) return violation._fixType;
-  // The business's own rules are not a regulatory fix (and never reach the £ figures)
-  if (violation.issue_type === 'house_rule') return null;
+  // The business's own rules and Google's platform rules are not a regulatory fix (and never reach the £ figures)
+  if (violation.issue_type === 'house_rule' || violation.issue_type === 'ad_platform') return null;
   if (isEvidenceViolation(violation)) return null;
   const known = violation.issue_type && issueOf(violation.issue_type);
   if (known && known.fixType) return known.fixType;
@@ -774,7 +804,7 @@ async function generateFixes(userId, allViolations, emailChecks, sourceRecordId)
     const dedupKey = `${fixType}|${loc}`;
     if (seenKeys.has(dedupKey)) continue;
     seenKeys.add(dedupKey);
-    const source = v._fromContext ? 'Sending Context' : 'AI Checker';
+    const source = v._source || (v._fromContext ? 'Sending Context' : 'AI Checker');
     fixJobs.push({
       fixType,
       description: `${source}: ${v.issue || 'Compliance issue'} (${v.location || 'content'}) -- ${v.recommendation || 'Review required'}`,
@@ -908,6 +938,9 @@ export default async function handler(req, res) {
     const { contentType, subject, userId, sendingContext, influencerContext, recheckOf } = req.body ?? {};
     let { autoFix, images } = req.body ?? {};
     let content = String(req.body?.content || '').trim();
+    // A Google search ad comes as its parts; the text is built from them
+    const googleAd = contentType === 'googleads' ? (parseGoogleAd(req.body?.googleAd) || parseGoogleAdText(content)) : null;
+    if (googleAd) content = googleAdText(googleAd);
     const from = String(req.body?.from || '').trim().slice(0, 200);
     const campaignName = String(req.body?.campaignName || '').trim().slice(0, 120);
     // An email pulled from Mailchimp, Klaviyo or HubSpot ("mailchimp:<id>")
@@ -937,13 +970,15 @@ export default async function handler(req, res) {
     const infCtx            = contentType === 'influencer' && influencerContext && typeof influencerContext === 'object' ? influencerContext : null;
     const labelViolations   = infCtx ? influencerViolations(content, infCtx) : [];
     // Email-style sending questions don't apply to a creator's post
-    const contextViolations = [...(contentType === 'influencer' ? [] : getContextViolations(sendingContext)), ...labelViolations];
+    const adFindings        = googleAd ? googleAdsFindings(googleAd, { sector }) : [];
+    const contextViolations = [...(contentType === 'influencer' || contentType === 'googleads' ? [] : getContextViolations(sendingContext)), ...labelViolations, ...adFindings];
     // The From line and subject are part of what the reader sees: check them with the body
     const head              = [from ? `From: ${from}` : '', contentType === 'email' && subject ? `Subject: ${subject}` : ''].filter(Boolean).join('\n');
     const body              = content || (isPdf ? `(The attached PDF${doc.name ? ` "${doc.name}"` : ''} is the whole piece: read every page, including small print, footnotes and images.)` : '(No text pasted. The image is the whole piece: read every word in it, including small print.)');
     const copyText          = head ? `${head}\n\n${contentType === 'email' ? 'Email body:\n' : ''}${body}` : body;
     const savedCopy         = [doc ? `File: ${doc.name || 'document'}` : '', head, content || (isPdf ? '(PDF only)' : hasImages ? '(Image only)' : '')].filter(Boolean).join('\n\n');
-    const contextBlock      = contentType === 'influencer' ? buildInfluencerContextBlock(infCtx, labelViolations) : buildSendingContextBlock(sendingContext);
+    const contextBlock      = contentType === 'influencer' ? buildInfluencerContextBlock(infCtx, labelViolations)
+      : contentType === 'googleads' ? buildGoogleAdsContextBlock(googleAd, adFindings) : buildSendingContextBlock(sendingContext);
     const facts             = copyFacts(contentType, copyText);
     const imageKey          = Array.isArray(images) ? images.map(i => crypto.createHash('sha256').update(String(i?.data || '')).digest('hex').slice(0, 12)).join(',') : '';
     const fileKey           = isPdf ? crypto.createHash('sha256').update(doc.pdfBase64).digest('hex').slice(0, 12) : '';
@@ -971,6 +1006,7 @@ export default async function handler(req, res) {
           score: same.fields.RiskScore ?? copyScore(violations), verdict: call.label, violations,
           summary: same.analysis.summary || '', fixedVersion: same.fields.FixedVersion || '', content_kind: same.analysis.contentKind || 'marketing',
           sendCall: call, contentType, checkHash, sourceRecordId: same.id, comparison: null, reused: true, rulesApplied,
+          googleAds: googleAd ? { combinations: sampleCombinations(googleAd), limits: GOOGLE_LIMITS, rewriteOverLimits: rewriteOverLimits(same.fields.FixedVersion || '') } : undefined,
         });
       }
     }
@@ -1138,8 +1174,13 @@ export default async function handler(req, res) {
       else await Promise.race([bankCall, new Promise(r => setTimeout(r, 1500))]);
     }
 
-    const cleanViolations = allViolations.map(({ _fromContext, _fixType, _house, ...rest }) => rest);
-    return res.status(200).json({ ...aiAnalysis, score: finalScore, verdict: finalVerdict, violations: cleanViolations, sendCall: call, contentType, checkHash, sourceRecordId: savedRecordId, comparison, rulesApplied, sector: sector || null, houseRules: hasHouseRules(house), ...(doc ? { file: { name: doc.name, kind: doc.kind, pages: doc.pages || null, truncated: !!doc.truncated } } : {}), ...(bank ? { bank: { added: (bank.added || []).length, skipped: bank.skipped || 0, matched: bank.matched || 0 } } : {}) });
+    const cleanViolations = allViolations.map(({ _fromContext, _fixType, _house, _source, ...rest }) => rest);
+    // Versions of the ad a searcher could see, and any rewritten asset still too long for Google
+    const googleAds = googleAd ? {
+      combinations: sampleCombinations(googleAd), limits: GOOGLE_LIMITS,
+      rewriteOverLimits: aiAnalysis.fixedVersion ? rewriteOverLimits(aiAnalysis.fixedVersion) : [],
+    } : undefined;
+    return res.status(200).json({ ...aiAnalysis, score: finalScore, verdict: finalVerdict, violations: cleanViolations, sendCall: call, contentType, checkHash, sourceRecordId: savedRecordId, comparison, rulesApplied, googleAds, sector: sector || null, houseRules: hasHouseRules(house), ...(doc ? { file: { name: doc.name, kind: doc.kind, pages: doc.pages || null, truncated: !!doc.truncated } } : {}), ...(bank ? { bank: { added: (bank.added || []).length, skipped: bank.skipped || 0, matched: bank.matched || 0 } } : {}) });
 
   } catch (error) {
     console.error('analyze-copy error:', error);
