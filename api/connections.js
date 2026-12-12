@@ -1,5 +1,9 @@
 // ─────────────────────────────────────────────────────────────
-// SENDWIZE — connections.js v1.2 (Dec 2026)
+// SENDWIZE — connections.js v1.3 (Dec 2026)
+// v1.3: next-sends (the dashboard's "Your next sends": everything scheduled
+//       in the next 7 days, each with Go, Fix first or Hold, see
+//       _next-sends.js). presend takes the email's sourceRef and saves its
+//       list and page parts so the dashboard can show the whole call.
 // v1.2: plan tiers. Starter connects one email platform at a time (403
 //       upgrade_required for a second); status says how many the plan allows.
 // v1.1: drafts-all (every platform in one list), list names on draft,
@@ -30,6 +34,9 @@
 //                                                  health check) and the linked landing
 //                                                  pages (page scan), plus one call for the
 //                                                  send. Logic in _presend.js
+//   GET  ?action=next-sends                      → emails scheduled in the next 7 days
+//                                                  on every connected platform, each
+//                                                  with one call for the send
 //   GET  ?action=send-watch (cron)               → emails each member has scheduled
 //                                                  in the next 30 hours without a Go
 //                                                  get one reminder email per member
@@ -55,6 +62,7 @@ import { sendCall } from './_send-call.js';
 import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
 import { scanCampaignPages } from './_page-scan.js';
 import { PRESEND_VERSION, pickLandingLinks, audienceSummary, pagesSummary, presendCall, sameListName } from './_presend.js';
+import { nextSends, loadParts, saveParts, validRef } from './_next-sends.js';
 
 const TABLE = 'Connections';
 const esc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -311,9 +319,12 @@ export default async function handler(req, res) {
       return res.json({ success: true, provider, name: PROVIDERS[provider].name, drafts: await draftsWithChecks(userId, provider, key) });
     }
     // Every connected platform's unsent emails in one list, soonest first
-    if (req.method === 'GET' && action === 'drafts-all') {
+    if (req.method === 'GET' && (action === 'drafts-all' || action === 'next-sends')) {
       let conns = [];
-      try { conns = await findAll(userId); } catch (e) { if (!e.setup) throw e; return res.json({ success: true, setupRequired: true, drafts: [], errors: [] }); }
+      try { conns = await findAll(userId); } catch (e) {
+        if (!e.setup) throw e;
+        return res.json({ success: true, setupRequired: true, connections: [], drafts: [], errors: [], ...(action === 'next-sends' ? nextSends([]) : {}) });
+      }
       const errors = [];
       const lists = await Promise.all(conns.filter(r => PROVIDERS[r.fields.Provider]).map(async r => {
         const provider = r.fields.Provider;
@@ -322,7 +333,11 @@ export default async function handler(req, res) {
           return (await draftsWithChecks(userId, provider, key)).map(d => ({ ...d, provider, providerName: PROVIDERS[provider].name }));
         } catch (e) { errors.push({ provider, name: PROVIDERS[provider].name, error: e.userFacing ? e.message : `Couldn't read ${PROVIDERS[provider].name} just now.` }); return []; }
       }));
-      return res.json({ success: true, connections: conns.map(view), drafts: lists.flat().sort(draftOrder), errors });
+      const drafts = lists.flat().sort(draftOrder);
+      if (action === 'drafts-all') return res.json({ success: true, connections: conns.map(view), drafts, errors });
+      // The dashboard's "Your next sends"
+      const saved = await loadParts(userId, drafts.filter(d => d.status === 'scheduled').map(d => `${d.provider}:${d.id}`).slice(0, 60));
+      return res.json({ success: true, connections: conns.map(view), errors, ...nextSends(drafts, saved) });
     }
     if (req.method === 'POST' && action === 'draft') {
       if (!(await checkLimit(req, res, auth, 'esp_pull'))) return;
@@ -352,6 +367,8 @@ export default async function handler(req, res) {
       } else if (picked.length && res.headersSent) return;
       const pages = pagesSummary(scan, picked);
       const copyCall = ['go', 'fix_first', 'hold'].includes(req.body?.copyCall) ? req.body.copyCall : null;
+      // A pulled email: keep the list and page parts for "Your next sends"
+      if (validRef(req.body?.sourceRef)) await saveParts(userId, req.body.sourceRef, { audience, pages });
       return res.json({ success: true, version: PRESEND_VERSION, audience, pages, call: presendCall({ copyCall, audience, pages }) });
     }
     if (req.method === 'GET' && action === 'responses') {
@@ -368,7 +385,7 @@ export default async function handler(req, res) {
       RESP_CACHE.set(ck, { at: Date.now(), body });
       return res.json(body);
     }
-    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts, drafts-all, draft or presend.' });
+    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts, drafts-all, next-sends, draft or presend.' });
   } catch (e) {
     if (e.setup) return res.status(503).json({ error: e.message, code: 'setup_required' });
     if (e.userFacing) return res.status(e.status || 400).json({ error: e.message });
