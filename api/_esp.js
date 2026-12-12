@@ -21,6 +21,10 @@
 // Keys are stored encrypted (AES-256-GCM) with CONNECTIONS_SECRET, or the
 // internal secret if that isn't set. Read-only keys are enough and are
 // what the page asks for.
+//
+// v1.1 (Dec 2026): one-click fixes. Each provider may have writes
+// (suppress / exclude / subject, see below), used only when the member
+// has switched on "Allow changes" for that connection.
 // ─────────────────────────────────────────────────────────────
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
@@ -70,7 +74,9 @@ async function getJson(url, init, provider, { forbidden } = {}) {
     const body = await r.text().catch(() => '');
     throw userError(`${provider} returned an error (${r.status}). ${body.slice(0, 160)}`, 502);
   }
-  return r.json();
+  // Writes can answer 204 with no body
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
 }
 
 
@@ -158,7 +164,7 @@ const klaviyo = {
 
   async contacts(key, listId, { deadline = Date.now() + PULL_BUDGET_MS } = {}) {
     const headers = ['Email', 'First Active', 'Last Active', 'Email Marketing Consent', 'Consent Timestamp', 'Initial Source', 'Consent Basis', 'Unsubscribed', 'Historic Customer Lifetime Value', 'Historic Number of Orders'];
-    const rows = [];
+    const rows = [], ids = [];
     let url = `${KL}/lists/${encodeURIComponent(listId)}/profiles/?page[size]=100&additional-fields[profile]=subscriptions,predictive_analytics`;
     let truncated = false;
     while (url) {
@@ -170,6 +176,7 @@ const klaviyo = {
         const m = a.subscriptions?.email?.marketing || {};
         const suppressed = Array.isArray(m.suppression) && m.suppression.length > 0;
         const source = [m.method, m.method_detail].filter(Boolean).join(': ');
+        ids.push(p.id);
         rows.push([
           a.email, isoDate(a.created), isoDate(a.last_event_date), m.consent || '',
           isoDate(m.consent_timestamp), source,
@@ -180,7 +187,8 @@ const klaviyo = {
       }
       url = j.links?.next || null;
     }
-    return { headers, rows, truncated, total: null };
+    // ids: Klaviyo profile ids in row order, for one-click fixes (not sent to the browser)
+    return { headers, rows, truncated, total: null, ids };
   },
 
   async campaigns(key) {
@@ -340,7 +348,7 @@ const mailchimp = {
 
   async draft(key, id) {
     const cid = encodeURIComponent(draftId(id));
-    const c = await getJson(`${mcBase(key)}/campaigns/${cid}?fields=id,status,send_time,settings.subject_line,settings.preview_text,settings.title,settings.from_name,settings.reply_to,recipients.list_name`, { headers: mcH(key) }, 'Mailchimp');
+    const c = await getJson(`${mcBase(key)}/campaigns/${cid}?fields=id,status,send_time,settings.subject_line,settings.preview_text,settings.title,settings.from_name,settings.reply_to,recipients.list_name,recipients.list_id`, { headers: mcH(key) }, 'Mailchimp');
     const ct = await getJson(`${mcBase(key)}/campaigns/${cid}/content`, { headers: mcH(key) }, 'Mailchimp');
     // A/B tests keep each version under variate_contents: check the first
     const v = ct.variate_contents?.[0] || {};
@@ -479,6 +487,104 @@ const hubspot = {
     if (!html) throw userError('That HubSpot email has no content yet. Add some, then check it.', 404);
     const st = hsStatus(e.state) || 'draft';
     return { id: String(e.id), name: e.name || e.subject || 'Email', subject: e.subject || '', previewText: preview || e.previewText || '', from: [e.from?.fromName, e.from?.replyTo ? `<${e.from.replyTo}>` : ''].filter(Boolean).join(' '), status: st, sendAt: st === 'scheduled' ? (e.publishDate || null) : null, list: '', listIds: [...(e.to?.contactIlsLists?.include || []), ...(e.to?.contactLists?.include || [])].map(String).slice(0, 10), ...bodyOf(html, '') };
+  },
+};
+
+// ── One-click fixes: changes in the platform ─────────────────
+// Only used once the member has switched on "Allow changes" for the
+// connection (connections.js). Each one changes a draft, never a sent
+// or scheduled email, and says what it did so it can be undone.
+//
+//   writes.suppress(key, { name, picked, listId }) → { id, name, added }
+//       a new list (Klaviyo) or tag (Mailchimp) holding the contacts to leave out
+//   writes.exclude(key, campaignId, id, name)      → { excluded, note }
+//       keeps that list or tag out of the email
+//   writes.subject(key, campaignId, subject)       → { previous, subject }
+const notDraft = name => userError(`${name} only lets Sendwize change a draft. Unschedule the email in ${name}, try again, then schedule it.`, 409);
+
+const klWrite = 'Your Klaviyo key can\'t make changes. In Klaviyo, create a private API key with Full access to Lists and Campaigns (Settings → API keys), then paste it under "Allow changes".';
+klaviyo.writes = {
+  async suppress(key, { name, picked }) {
+    const ids = [...new Set(picked.map(p => p.id).filter(Boolean))];
+    const l = await getJson(`${KL}/lists/`, { method: 'POST', headers: klH(key), body: JSON.stringify({ data: { type: 'list', attributes: { name } } }) }, 'Klaviyo', { forbidden: klWrite });
+    const id = l?.data?.id;
+    if (!id) throw userError('Klaviyo didn\'t create the list. Try again in a minute.', 502);
+    for (let i = 0; i < ids.length; i += 1000) {
+      await getJson(`${KL}/lists/${encodeURIComponent(id)}/relationships/profiles/`, { method: 'POST', headers: klH(key), body: JSON.stringify({ data: ids.slice(i, i + 1000).map(pid => ({ type: 'profile', id: pid })) }) }, 'Klaviyo', { forbidden: klWrite });
+    }
+    return { id, name, added: ids.length };
+  },
+  async exclude(key, campaignId, listId, name) {
+    const j = await getJson(`${KL}/campaigns/${encodeURIComponent(draftId(campaignId))}/`, { headers: klH(key) }, 'Klaviyo', { forbidden: klScope });
+    const a = j?.data?.attributes || {};
+    if (klStatus(a.status) !== 'draft') return { excluded: false, note: `The email is scheduled, so Klaviyo won't let its audience change. Unschedule it, add "${name}" under Don't send to, then schedule it again.` };
+    const included = a.audiences?.included || [], excluded = a.audiences?.excluded || [];
+    if (excluded.includes(listId)) return { excluded: true };
+    await getJson(`${KL}/campaigns/${encodeURIComponent(campaignId)}/`, { method: 'PATCH', headers: klH(key), body: JSON.stringify({ data: { type: 'campaign', id: campaignId, attributes: { audiences: { included, excluded: [...excluded, listId] } } } }) }, 'Klaviyo', { forbidden: klWrite });
+    return { excluded: true };
+  },
+  async subject(key, campaignId, subject) {
+    const j = await getJson(`${KL}/campaigns/${encodeURIComponent(draftId(campaignId))}/?include=campaign-messages`, { headers: klH(key) }, 'Klaviyo', { forbidden: klScope });
+    if (klStatus(j?.data?.attributes?.status) !== 'draft') throw notDraft('Klaviyo');
+    const msg = (j.included || []).find(x => x.type === 'campaign-message');
+    if (!msg) throw userError('That Klaviyo campaign has no email in it yet.', 404);
+    const c = klContent(msg.attributes);
+    // Send the whole content back with the new subject, so nothing else is cleared
+    const content = {};
+    for (const k of ['subject', 'preview_text', 'from_email', 'from_label', 'reply_to_email', 'cc_email', 'bcc_email']) if (c[k] != null) content[k] = c[k];
+    content.subject = subject;
+    await getJson(`${KL}/campaign-messages/${encodeURIComponent(msg.id)}/`, { method: 'PATCH', headers: klH(key), body: JSON.stringify({ data: { type: 'campaign-message', id: msg.id, attributes: { content } } }) }, 'Klaviyo', { forbidden: klWrite });
+    return { previous: c.subject || '', subject };
+  },
+};
+
+const mcJ = key => ({ ...mcH(key), 'Content-Type': 'application/json' });
+mailchimp.writes = {
+  async suppress(key, { name, picked, listId }) {
+    const lid = encodeURIComponent(draftId(listId));
+    const emails = [...new Set(picked.map(p => p.email).filter(Boolean))];
+    const seg = await getJson(`${mcBase(key)}/lists/${lid}/segments`, { method: 'POST', headers: mcJ(key), body: JSON.stringify({ name: name.slice(0, 100), static_segment: [] }) }, 'Mailchimp');
+    if (!seg?.id) throw userError('Mailchimp didn\'t create the tag. Try again in a minute.', 502);
+    let added = 0;
+    for (let i = 0; i < emails.length; i += 500) {
+      const r = await getJson(`${mcBase(key)}/lists/${lid}/segments/${seg.id}`, { method: 'POST', headers: mcJ(key), body: JSON.stringify({ members_to_add: emails.slice(i, i + 500) }) }, 'Mailchimp');
+      added += r?.total_added ?? (r?.members_added || []).length;
+    }
+    return { id: String(seg.id), name: seg.name || name, added };
+  },
+  async exclude(key, campaignId, segId, name) {
+    const cid = encodeURIComponent(draftId(campaignId));
+    const c = await getJson(`${mcBase(key)}/campaigns/${cid}?fields=status,recipients`, { headers: mcH(key) }, 'Mailchimp');
+    if (c.status !== 'save') return { excluded: false, note: `The email is scheduled, so Mailchimp won't let its recipients change. Unschedule it, add "Tags: contact is not tagged ${name}" to who it goes to, then schedule it again.` };
+    const opts = c.recipients?.segment_opts || {};
+    const conds = Array.isArray(opts.conditions) ? opts.conditions : [];
+    // A saved segment or an "any of" match can't take another condition safely
+    if (opts.saved_segment_id || (conds.length && opts.match && opts.match !== 'all')) {
+      return { excluded: false, note: `This email already goes to a segment, so Sendwize didn't change who it goes to. In Mailchimp, add "Tags: contact is not tagged ${name}" to its recipients.` };
+    }
+    if (conds.some(x => x.field === 'static_segment' && x.op === 'static_not' && String(x.value) === String(segId))) return { excluded: true };
+    const conditions = [...conds, { condition_type: 'StaticSegment', field: 'static_segment', op: 'static_not', value: Number(segId) }];
+    await getJson(`${mcBase(key)}/campaigns/${cid}`, { method: 'PATCH', headers: mcJ(key), body: JSON.stringify({ recipients: { list_id: c.recipients?.list_id, segment_opts: { match: 'all', conditions } } }) }, 'Mailchimp');
+    return { excluded: true };
+  },
+  async subject(key, campaignId, subject) {
+    const cid = encodeURIComponent(draftId(campaignId));
+    const c = await getJson(`${mcBase(key)}/campaigns/${cid}?fields=status,settings.subject_line,settings.from_name,settings.reply_to,settings.title`, { headers: mcH(key) }, 'Mailchimp');
+    if (c.status !== 'save') throw notDraft('Mailchimp');
+    const st = c.settings || {};
+    // Mailchimp wants the From name and reply-to with any settings change
+    await getJson(`${mcBase(key)}/campaigns/${cid}`, { method: 'PATCH', headers: mcJ(key), body: JSON.stringify({ settings: { subject_line: subject, from_name: st.from_name, reply_to: st.reply_to, title: st.title } }) }, 'Mailchimp');
+    return { previous: st.subject_line || '', subject };
+  },
+};
+
+hubspot.writes = {
+  async subject(key, campaignId, subject) {
+    const id = encodeURIComponent(draftId(campaignId));
+    const e = await getJson(`${HS}/marketing/v3/emails/${id}`, { headers: hsH(key) }, 'HubSpot', { forbidden: hsScope('content') });
+    if (hsStatus(e.state) !== 'draft') throw notDraft('HubSpot');
+    await getJson(`${HS}/marketing/v3/emails/${id}`, { method: 'PATCH', headers: hsH(key), body: JSON.stringify({ subject }) }, 'HubSpot', { forbidden: hsScope('content') });
+    return { previous: e.subject || '', subject };
   },
 };
 
