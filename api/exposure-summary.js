@@ -28,6 +28,7 @@
 
 import { requireAuth, internalHeaders, CORS_HEADERS } from './_auth.js';
 
+import { setCors } from './_cors.js';
 const APP_URL = 'https://sendwize-backend.vercel.app';
 
 const AIRTABLE_BASE = process.env.AIRTABLE_BASE_ID;
@@ -158,7 +159,7 @@ function buildHeroHtml(data) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

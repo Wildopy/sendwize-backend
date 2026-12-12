@@ -47,11 +47,12 @@
 // ─────────────────────────────────────────────────────────────
 
 import { claudeFetch, LEGAL_RULES } from './_claude.js';
+import { setCors } from './_cors.js';
 import { atFetch } from './_airtable.js';
 import { internalHeaders } from './_auth.js';
 import { fetchPage } from './_page-scan.js';
 import { verifiedDomains, urlOnDomains } from './_owned-domains.js';
-import { createHash } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
 import { offerMarkers, markersOnPage } from './_signoff.js';
 import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
 import { flagThirdParties } from './_partner-watch.js';
@@ -140,13 +141,17 @@ async function atPatch(table, recordId, fields) {
 }
 
 // ── Auth verification ─────────────────────────────────────────
+// Constant-time compare, so the secret can't be guessed from response times
+function same(a, b) {
+  a = String(a || ''); b = String(b || '');
+  return a.length > 0 && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
 function verifyAuth(req) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) return false;
-  if (req.headers?.['x-vercel-cron-auth'] === cronSecret) return true;
-  const authHeader = req.headers?.['authorization'] || '';
-  if (authHeader === `Bearer ${cronSecret}`) return true;
-  if (req.method === 'POST' && req.body?.secret === cronSecret) return true;
+  if (same(req.headers?.['x-vercel-cron-auth'], cronSecret)) return true;
+  if (same(req.headers?.['authorization'], `Bearer ${cronSecret}`)) return true;
+  if (req.method === 'POST' && same(req.body?.secret, cronSecret)) return true;
   return false;
 }
 
@@ -764,7 +769,7 @@ async function checkReferencePriceExpiry() {
 
 // ── Main handler ──────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();

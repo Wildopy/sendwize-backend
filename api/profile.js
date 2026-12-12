@@ -22,6 +22,7 @@
 //       All other code identical to v6.2.
 // ─────────────────────────────────────────────────────────────
 import { atFetch } from './_airtable.js';
+import { setCors } from './_cors.js';
 import { requireAuth, memberTier, CORS_HEADERS } from './_auth.js';
 import { planView } from './_plans.js';
 import { bandFromTurnover, BAND_LABELS, CONSENT_RECORDS, profileGaps } from './_exposure.js';
@@ -31,7 +32,7 @@ const posNum = v => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <
 const yesNo  = v => (v === 'Yes' || v === 'No') ? v : null;
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

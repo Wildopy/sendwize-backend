@@ -53,6 +53,7 @@
 // Not legal advice.
 // ─────────────────────────────────────────────────────────────
 import { atFetch } from './_airtable.js';
+import { setCors } from './_cors.js';
 import { requireAuth, requireFeature, internalHeaders, isRecordId, CORS_HEADERS } from './_auth.js';
 import { fetchPage, htmlToText } from './_page-scan.js';
 import { profileContext, profileGaps } from './_exposure.js';
@@ -701,7 +702,7 @@ async function recheckOutside() {
 
 // ── Router ────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();

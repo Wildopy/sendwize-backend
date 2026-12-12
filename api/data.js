@@ -59,6 +59,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { claudeFetch } from './_claude.js';
+import { setCors } from './_cors.js';
 import { createHash } from 'node:crypto';
 import { gatherRecords, buildChecklist, readinessScore, readinessLabel, backgroundChecks, representations, STATUS_WEIGHT, findTrigger, fineModel, fineFrom } from './_readiness.js';
 import { atFetch } from './_airtable.js';
@@ -1961,7 +1962,7 @@ async function assertRecordOwnership(req, res, auth) {
 
 // ── Router ────────────────────────────────────────────────────
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  setCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
   if (req.method === 'OPTIONS') return res.status(200).end();
