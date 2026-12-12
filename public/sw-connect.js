@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   SENDWIZE: sw-connect.js v1.3  (browser)
+   SENDWIZE: sw-connect.js v1.4  (browser)
    v1.3: plan tiers. Starter connects one platform; instead of "Connect
      another platform" it offers Pro (upgrade card from sw-auth.js).
    "Pull straight from Klaviyo, Mailchimp or HubSpot" panel for List health and
@@ -23,6 +23,10 @@
    is from, and lets the member connect another platform. Picking an email
    loads it into the form; it no longer runs the check by itself.
      opts.onStatus(connections)  called once the connections are known
+
+   v1.4: one-click fixes. A connection with changes allowed says so, with
+   a link to switch them off. mount() also returns update(connection) so
+   the page can pass on a change it made (?action=allow-write).
    ───────────────────────────────────────────────────────────── */
 (function () {
   var API = 'https://sendwize-backend.vercel.app/api/connections';
@@ -101,7 +105,7 @@
         }
       } else if (drafts) {
         var have = st.conns.map(function (x) { return x.provider; });
-        h += '<div class="swc-s">' + st.conns.map(function (x) { return '<span class="swc-ok">✓ ' + esc(x.name) + '</span>' + (x.account ? ' · ' + esc(x.account) : '') + ' · <button class="swc-link" data-act="disconnect" data-prov="' + esc(x.provider) + '">Disconnect</button>'; }).join('<br>') +
+        h += '<div class="swc-s">' + st.conns.map(function (x) { return '<span class="swc-ok">✓ ' + esc(x.name) + '</span>' + (x.account ? ' · ' + esc(x.account) : '') + ' · <button class="swc-link" data-act="disconnect" data-prov="' + esc(x.provider) + '">Disconnect</button>' + (x.write ? ' · Changes allowed (<button class="swc-link" data-act="write-off" data-prov="' + esc(x.provider) + '">switch off</button>)' : ''); }).join('<br>') +
           (have.length < Math.min(3, st.cap || 3) && !st.picking ? '<br><button class="swc-link" data-act="more">Connect another platform</button>'
             : have.length < 3 && !st.picking ? '<br><span>Your plan connects ' + (st.cap || 1) + ' platform' + ((st.cap || 1) === 1 ? '' : 's') + '. <button class="swc-link" data-act="plan-more">Connect all three with Pro</button></span>' : '') + '</div>';
         if (st.picking) h += '<div class="swc-s" style="margin-bottom:8px">' + HINTS[st.picking] + '</div><div class="swc-row" style="margin-bottom:10px"><input class="swc-in" type="password" autocomplete="off" placeholder="Paste your ' + NAMES[st.picking] + ' API key" id="swc-key"><button class="swc-b pri" data-act="connect"' + (st.busy ? ' disabled' : '') + '>' + (st.busy === true ? 'Checking…' : 'Connect') + '</button><button class="swc-link" data-act="cancel">Cancel</button></div>';
@@ -173,6 +177,18 @@
         }).catch(function (e) { st.busy = false; say(e.message, true); });
         return;
       }
+      // One-click fixes: the member can stop Sendwize making changes at any time
+      if (act === 'write-off') {
+        var cw = st.conns.filter(function (x) { return x.provider === t.dataset.prov; })[0];
+        if (!cw) return;
+        st.busy = true; render();
+        post('allow-write', { provider: cw.provider, allow: false }).then(function (j) {
+          st.busy = false; setConn(j.connection);
+          say('Sendwize can no longer make changes in ' + cw.name + '. It still reads your emails and lists.');
+          if (opts.onStatus) opts.onStatus(st.conns);
+        }).catch(function (e) { st.busy = false; say(e.message, true); });
+        return;
+      }
       if (act === 'disconnect') {
         var c = (t.dataset.prov && st.conns.filter(function (x) { return x.provider === t.dataset.prov; })[0]) || st.conns[0];
         st.busy = true; render();
@@ -216,8 +232,11 @@
       render(); loadLists();
       if (opts.onStatus) opts.onStatus(st.conns);
     }).catch(function () { el.innerHTML = ''; if (opts.onStatus) opts.onStatus(null); });
+    function setConn(c) { st.conns = st.conns.map(function (x) { return x.provider === c.provider ? c : x; }); render(); }
     return {
       refresh: function () { if (drafts && st.conns[0]) { st.msg = ''; loadDrafts(); } },
+      // A connection changed elsewhere on the page (changes allowed or not)
+      update: function (c) { if (c && c.provider) setConn(c); },
       clearChoice: function () { st.chosen = null; st.msg = ''; render(); },
     };
   }
