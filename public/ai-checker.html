@@ -274,6 +274,21 @@
     .ps-part .m { color: var(--muted); }
     .ps-part a { color: var(--orange); font-weight: 600; text-decoration: none; }
     .ps-wait { font-size: 13px; color: var(--muted); }
+    /* One-click fixes in the email platform */
+    .fx { margin-top: 10px; border: 1px solid #fed7aa; background: #fff7ed; border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+    .fx b { display: block; margin-bottom: 2px; }
+    .fx p { margin: 2px 0 8px; color: var(--text); }
+    .fx .m { color: var(--muted); font-size: 12px; }
+    .fx label { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; font-size: 13px; cursor: pointer; }
+    .fx-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .fx-in { flex: 1 1 260px; min-width: 0; border: 1px solid var(--border-mid); border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; }
+    .fx-b { border: 1px solid #111; background: #111; color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .fx-b.sec { background: #fff; color: #111; border-color: var(--border-mid); }
+    .fx-b:disabled { opacity: .55; cursor: not-allowed; }
+    .fx-link { background: none; border: none; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .fx.done { border-color: #bbf7d0; background: #f0fdf4; }
+    .fx.err { border-color: #fecaca; background: #fef2f2; }
+    #subjectFix .fx { margin: 0 0 20px; }
     @media (max-width: 640px) { .ctx-grid, .ps-nums { grid-template-columns: 1fr; } .ctx-sum { white-space: normal; } .ctx-row { flex-wrap: wrap; } .mode-tabs button { font-size: 13px; padding: 9px 6px; } }
     /* Google Ads */
     .ga-assets{display:flex;flex-direction:column;gap:4px;margin-top:6px}
@@ -552,6 +567,7 @@
         <div style="font-size:12px;color:var(--muted);margin-top:6px">Edit the rewrite if you like, then recheck. Findings that no longer appear are marked resolved and their dashboard fixes are closed.</div>
       </div>
     </div>
+    <div id="subjectFix" aria-live="polite"></div>
 
     <div class="card" id="violationsCard">
       <div class="section-title" id="violationsTitle">Compliance Issues</div>
@@ -1075,6 +1091,7 @@
       onStatus: function(conns) {
         var first = connected === null;
         connected = conns;
+        if (!first) rerenderFixes();
         if (conns === null) { document.getElementById('modeTabs').style.display = 'none'; setMode('paste'); return; }
         // Connected members start on their scheduled emails
         if (first && conns.length && !lastCopy && !document.getElementById('copyText').value) setMode('email');
@@ -1168,6 +1185,7 @@
     } else {
       h += '<div class="ps-part">' + badge(null) + '<div><b>The list</b><span class="m">' + escH(a.reason || 'Not checked.') + '</span> <a href="/list-intelligence.html' + qs + '">Check it in List health &rarr;</a></div></div>';
     }
+    h += suppressFixHtml(a);
     if (pg.checked) {
       var pl = (pg.pages || []).map(function(p) {
         var host = p.url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').slice(0, 60);
@@ -1182,6 +1200,156 @@
     h += '<div class="ps-part" style="color:var(--muted);font-size:12px"><div>Information only, not legal advice. Each part is checked on its own; the copy result below covers the wording.</div></div></div>';
     el.innerHTML = h;
   }
+  // ── One-click fixes in the email platform ──
+  // Off until the member allows changes for that platform (once, per
+  // platform, can be switched off). Only drafts are changed, only when a
+  // button is pressed, and each result says exactly what changed.
+  var fix = { suppress: null, subject: null, groups: { unconsented: true, dead: true } };
+  var PNAME = { klaviyo: 'Klaviyo', mailchimp: 'Mailchimp', hubspot: 'HubSpot' };
+  function pulledProvider() { return pulled && pulled.sourceRef ? pulled.sourceRef.split(':')[0] : null; }
+  function pulledId() { return pulled && pulled.sourceRef ? pulled.sourceRef.split(':').slice(1).join(':') : null; }
+  function connFor(p) { return (connected || []).filter(function(c) { return c.provider === p; })[0] || null; }
+  function canWrite(p, what) { var c = connFor(p); return !!(c && (c.canWrite || []).indexOf(what) !== -1); }
+  function fxPost(action, body) {
+    return swFetch(APP_URL + '/api/connections?action=' + action + '&userId=' + encodeURIComponent(userId), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ userId: userId }, body)),
+    }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { if (!r.ok) { var e = new Error(j.error || 'HTTP ' + r.status); e.code = j.code; throw e; } return j; }); });
+  }
+  function allowHtml(p, slot) {
+    var key = p === 'klaviyo'
+      ? '<p class="m">Your Klaviyo key is read-only, so it can\'t make changes. In Klaviyo go to Settings &rarr; API keys &rarr; Create private API key, give it <b style="display:inline">Full access to Lists and Campaigns</b>, and paste it here. It replaces the read-only key.</p><div class="fx-row"><input class="fx-in" type="password" id="fxKey-' + slot + '" autocomplete="off" placeholder="Paste the Klaviyo key (starts pk_)"></div>'
+      : '';
+    return '<div class="fx-allow" style="margin-top:8px;border-top:1px dashed #fdba74;padding-top:8px"><b>First, allow changes in ' + PNAME[p] + '</b>' +
+      '<p>Sendwize reads ' + PNAME[p] + ' and never changes anything until you allow it. Once allowed, it only changes draft emails, only when you press a fix button, and says exactly what it changed. You can switch it off at any time.</p>' + key +
+      '<div class="fx-row"><button class="fx-b" data-fx="allow" data-slot="' + slot + '">Allow changes in ' + PNAME[p] + '</button></div></div>';
+  }
+  function reasonsHtml(rs) {
+    return (rs || []).map(function(r) { return '<li>' + Number(r.count).toLocaleString('en-GB') + ' &middot; ' + escH(r.label) + '</li>'; }).join('');
+  }
+
+  // Leave out the contacts List health would flag, as a list or tag in the platform
+  function suppressFixHtml(a) {
+    var p = pulledProvider();
+    if (!p || !canWrite(p, 'suppress')) return '';
+    // A clean, recent list check with nothing to drop needs no fix
+    if (a && a.checked && !(a.issues || []).length && !(a.savings && a.savings.contacts)) return '';
+    var st = fix.suppress || {}, c = connFor(p), what = p === 'klaviyo' ? 'list' : 'tag';
+    var h = '<div class="ps-part" style="display:block"><div class="fx' + (st.result ? ' done' : st.error ? ' err' : '') + '">';
+    if (st.result) {
+      var r = st.result;
+      if (!r.count) h += '<b>Nothing to leave out</b><p>' + escH(r.note || '') + ' Checked ' + Number(r.checked).toLocaleString('en-GB') + ' contacts.</p>';
+      else {
+        h += '<b>Done. ' + Number(r.made.added).toLocaleString('en-GB') + ' contacts saved as the ' + PNAME[p] + ' ' + what + ' &ldquo;' + escH(r.made.name) + '&rdquo;' + (r.excluded ? ' and kept out of this email.' : '.') + '</b>';
+        h += '<ul style="margin:4px 0 6px;padding-left:18px">' + reasonsHtml(r.reasons) + '</ul>';
+        if (r.note) h += '<p>' + escH(r.note) + '</p>';
+        h += '<p class="m">Out of ' + Number(r.checked).toLocaleString('en-GB') + ' contacts pulled just now, using your ' + r.consentMonths + '-month consent period.' + (r.truncated ? ' The list was too big to pull in one go, so some contacts weren\'t checked.' : '') + ' Nobody was deleted: to undo, ' + (r.excluded ? 'remove the ' + what + ' from the email\'s recipients, or ' : '') + 'delete the ' + what + ' in ' + PNAME[p] + '.</p>';
+      }
+      return h + '</div></div>';
+    }
+    h += '<b>One-click fix: leave these contacts out in ' + PNAME[p] + '</b>';
+    h += '<p>Sendwize pulls the list fresh, finds the contacts List health would flag today, saves them as a new ' + PNAME[p] + ' ' + what + ' and keeps that ' + what + ' out of this email. Nobody is deleted or unsubscribed.</p>';
+    h += '<label><input type="checkbox" data-fxg="unconsented"' + (fix.groups.unconsented ? ' checked' : '') + '> <span>No valid consent: unsubscribed elsewhere but back on this list, bought or partner data, never subscribed, consent period run out, soft opt-in with no sale</span></label>';
+    h += '<label><input type="checkbox" data-fxg="dead"' + (fix.groups.dead ? ' checked' : '') + '> <span>Dead weight: no open, click or purchase in 12 months</span></label>';
+    if (st.error) h += '<p style="color:#b91c1c">' + escH(st.error) + '</p>';
+    if (!c.write) h += allowHtml(p, 'suppress');
+    else h += '<div class="fx-row"><button class="fx-b" data-fx="suppress"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Pulling the list and making the ' + what + '&hellip; up to a minute' : 'Leave them out in ' + PNAME[p]) + '</button></div>';
+    return h + '</div></div>';
+  }
+
+  // The subject line from the rewrite, when it changed it
+  function subjectFromRewrite(t) {
+    var m = String(t || '').match(/^\s*Subject(?: line)?\s*:\s*(.+)$/im);
+    var x = m ? m[1].trim().replace(/^["“']|["”']$/g, '').trim() : '';
+    return x.length <= 200 ? x : '';
+  }
+  function renderSubjectFix() {
+    var el = document.getElementById('subjectFix');
+    if (!el) return;
+    var p = pulledProvider();
+    var cur = (document.getElementById('subjectLine') || {}).value || '';
+    var st = fix.subject || {};
+    var fixedEl = document.getElementById('fixedBox');
+    var proposed = st.value != null ? st.value : subjectFromRewrite(fixedEl ? fixedEl.innerText || fixedEl.textContent : '');
+    if (!p || !canWrite(p, 'subject') || (!st.done && (!proposed || proposed.trim() === cur.trim()))) { el.innerHTML = ''; return; }
+    var c = connFor(p);
+    var h = '<div class="fx' + (st.done ? ' done' : st.error ? ' err' : '') + '">';
+    if (st.done) {
+      h += '<b>Done. The ' + PNAME[p] + ' draft now has the subject &ldquo;' + escH(st.done.subject) + '&rdquo;.</b>';
+      h += '<p class="m">It was &ldquo;' + escH(st.done.previous) + '&rdquo;. <button class="fx-link" data-fx="undo-subject"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Undoing&hellip;' : 'Undo') + '</button></p>';
+      if (st.error) h += '<p style="color:#b91c1c">' + escH(st.error) + '</p>';
+      el.innerHTML = h + '</div>'; return;
+    }
+    h += '<b>One-click fix: use the rewritten subject line in ' + PNAME[p] + '</b>';
+    h += '<p>Now: &ldquo;' + escH(cur) + '&rdquo;. Edit the new one below if you like, then put it on the draft. Only the subject line changes.</p>';
+    h += '<div class="fx-row"><input class="fx-in" id="fxSubject" maxlength="150" value="' + escH(proposed) + '" aria-label="New subject line"></div>';
+    if (st.error) h += '<p style="color:#b91c1c;margin-top:6px">' + escH(st.error) + '</p>';
+    if (!c.write) h += allowHtml(p, 'subject');
+    else h += '<div class="fx-row"><button class="fx-b" data-fx="subject"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Updating&hellip;' : 'Put this subject on the draft in ' + PNAME[p]) + '</button></div>';
+    el.innerHTML = h + '</div>';
+  }
+
+  function setSubjectEverywhere(subj) {
+    var sl = document.getElementById('subjectLine');
+    var linked = pulled && pulled.subject === (sl.value || '').trim();
+    sl.value = subj;
+    if (pulled && linked) pulled.subject = subj.trim();
+  }
+  function rerenderFixes() { renderPresend(); renderSubjectFix(); }
+
+  document.addEventListener('change', function(e) {
+    var g = e.target && e.target.getAttribute && e.target.getAttribute('data-fxg');
+    if (g) fix.groups[g] = !!e.target.checked;
+  });
+  document.addEventListener('input', function(e) {
+    if (e.target && e.target.id === 'fxSubject') fix.subject = Object.assign({}, fix.subject || {}, { value: e.target.value, error: null });
+  });
+  document.addEventListener('click', function(e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-fx]') : null;
+    if (!b) return;
+    var act = b.getAttribute('data-fx'), p = pulledProvider(), id = pulledId();
+    if (!p || !id) return;
+    if (act === 'allow') {
+      var slot = b.getAttribute('data-slot');
+      var keyEl = document.getElementById('fxKey-' + slot);
+      var key = keyEl ? keyEl.value.trim() : '';
+      if (p === 'klaviyo' && !key) { fix[slot] = Object.assign({}, fix[slot] || {}, { error: 'Paste a Klaviyo key with full access to Lists and Campaigns first.' }); rerenderFixes(); return; }
+      b.disabled = true; b.textContent = 'Checking…';
+      fxPost('allow-write', { provider: p, allow: true, apiKey: key || undefined }).then(function(j) {
+        connected = (connected || []).map(function(c) { return c.provider === p ? j.connection : c; });
+        fix[slot] = Object.assign({}, fix[slot] || {}, { error: null });
+        if (draftsPanel && draftsPanel.update) draftsPanel.update(j.connection);
+      }).catch(function(err) { fix[slot] = Object.assign({}, fix[slot] || {}, { error: err.message }); })
+        .then(rerenderFixes);
+      return;
+    }
+    if (act === 'suppress') {
+      if (!fix.groups.unconsented && !fix.groups.dead) { fix.suppress = { error: 'Tick at least one group to leave out.' }; renderPresend(); return; }
+      fix.suppress = { busy: true }; renderPresend();
+      fxPost('fix-suppress', { provider: p, id: id, groups: fix.groups })
+        .then(function(j) { fix.suppress = { result: j }; })
+        .catch(function(err) { fix.suppress = { error: err.message }; if (err.code === 'write_off') markWriteOff(p); })
+        .then(function() { renderPresend(); });
+      return;
+    }
+    if (act === 'subject') {
+      var subj = (document.getElementById('fxSubject') || {}).value || '';
+      fix.subject = { value: subj, busy: true }; renderSubjectFix();
+      fxPost('fix-subject', { provider: p, id: id, subject: subj })
+        .then(function(j) { fix.subject = { done: j }; setSubjectEverywhere(j.subject); })
+        .catch(function(err) { fix.subject = { value: subj, error: err.message }; if (err.code === 'write_off') markWriteOff(p); })
+        .then(renderSubjectFix);
+      return;
+    }
+    if (act === 'undo-subject' && fix.subject && fix.subject.done) {
+      var d = fix.subject.done;
+      fix.subject.busy = true; fix.subject.error = null; renderSubjectFix();
+      fxPost('fix-subject', { provider: p, id: id, subject: d.previous })
+        .then(function() { setSubjectEverywhere(d.previous); fix.subject = { value: d.subject }; })
+        .catch(function(err) { fix.subject.busy = false; fix.subject.error = 'Couldn\'t undo: ' + err.message; })
+        .then(renderSubjectFix);
+    }
+  });
+  function markWriteOff(p) { connected = (connected || []).map(function(c) { return c.provider === p ? Object.assign({}, c, { write: false }) : c; }); }
   // When the whole send is checked, the copy banner says it covers the words
   function setCopyScope(whole) {
     var sc = document.querySelector('#riskBanner .call-scope');
@@ -1293,6 +1461,7 @@
     } else {
       panel.classList.remove('show');
     }
+    fix.subject = null; renderSubjectFix();
 
     var vEl = document.getElementById('violationsList');
     document.getElementById('violationsTitle').textContent = 'Compliance Issues';
@@ -1469,6 +1638,7 @@
     toggleContext(false);
     var lp = document.getElementById('listPick'); if (lp) lp.value = '';
     presend = null; presendPending = false; renderPresend();
+    fix.suppress = null; fix.subject = null; renderSubjectFix();
     document.getElementById('pulledNote').classList.remove('show');
     if (draftsPanel && draftsPanel.clearChoice && !ro.keepChoice) draftsPanel.clearChoice();
     clearError();

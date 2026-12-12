@@ -1,9 +1,26 @@
 // ─────────────────────────────────────────────────────────────
 // SENDWIZE — connections.js v1.3 (Dec 2026)
-// v1.3: next-sends (the dashboard's "Your next sends": everything scheduled
+// v1.3b: next-sends (the dashboard's "Your next sends": everything scheduled
 //       in the next 7 days, each with Go, Fix first or Hold, see
 //       _next-sends.js). presend takes the email's sourceRef and saves its
 //       list and page parts so the dashboard can show the whole call.
+// v1.3: one-click fixes from the pre-send check. Changes are off until
+//       the member switches on "Allow changes" for a connection (opt-in,
+//       per platform, can be switched off at any time).
+//   POST ?action=allow-write  { provider, allow, apiKey? }
+//                       → turns changes on or off. apiKey replaces the saved
+//                         key (Klaviyo needs a key with full access to Lists
+//                         and Campaigns; read-only keys can't make changes)
+//   POST ?action=fix-suppress { provider, id, groups: { unconsented, dead } }
+//                       → pulls the email's list fresh, picks the contacts
+//                         List health would flag (_suppress.js), saves them
+//                         as a new list (Klaviyo) or tag (Mailchimp) and
+//                         keeps it out of the draft
+//   POST ?action=fix-subject  { provider, id, subject }
+//                       → puts a new subject line on the draft; answers with
+//                         the previous one so the page can undo
+//   Connections fields, new: WriteAccess (checkbox), WriteSince (date time),
+//   LastWrite (long text: what the last fix changed)
 // v1.2: plan tiers. Starter connects one email platform at a time (403
 //       upgrade_required for a second); status says how many the plan allows.
 // v1.1: drafts-all (every platform in one list), list names on draft,
@@ -64,6 +81,7 @@ import { sendEmail, emailLayout, escHtml, memberEmail } from './_email.js';
 import { scanCampaignPages } from './_page-scan.js';
 import { PRESEND_VERSION, pickLandingLinks, audienceSummary, pagesSummary, presendCall, sameListName } from './_presend.js';
 import { nextSends, loadParts, saveParts, validRef } from './_next-sends.js';
+import { contactsFromPull, pickSuppress, consentMonthsFrom, suppressListName, cleanSubject, PULL_MAPPING } from './_suppress.js';
 
 const TABLE = 'Connections';
 const esc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -90,7 +108,8 @@ async function findAll(userId) {
 async function findOne(userId, provider) {
   return (await findAll(userId)).find(x => x.fields.Provider === provider) || null;
 }
-const view = rec => ({ provider: rec.fields.Provider, name: PROVIDERS[rec.fields.Provider]?.name || rec.fields.Provider, account: rec.fields.Account || '', keyMask: rec.fields.KeyMask || '', connectedAt: rec.fields.ConnectedAt || null, lastUsedAt: rec.fields.LastUsedAt || null });
+const view = rec => ({ provider: rec.fields.Provider, name: PROVIDERS[rec.fields.Provider]?.name || rec.fields.Provider, account: rec.fields.Account || '', keyMask: rec.fields.KeyMask || '', connectedAt: rec.fields.ConnectedAt || null, lastUsedAt: rec.fields.LastUsedAt || null,
+  write: !!rec.fields.WriteAccess, writeSince: rec.fields.WriteSince || null, canWrite: Object.keys(PROVIDERS[rec.fields.Provider]?.writes || {}) });
 
 function providerOf(raw) {
   const p = String(raw || '').toLowerCase();
@@ -132,6 +151,8 @@ async function handleConnect(req, res, userId, auth) {
   const c = ctx();
   const fields = { UserID: userId, Provider: provider, KeyEnc: sealKey(key), KeyMask: maskKey(key), Account: String(account).slice(0, 120), ConnectedAt: nowIso() };
   const existing = await findOne(userId, provider);
+  // A new key starts read-only again: changes are switched on separately
+  if (existing?.fields?.WriteAccess) fields.WriteAccess = false;
   const r = existing
     ? await atFetch(`${c.base}/${TABLE}/${existing.id}`, { method: 'PATCH', headers: c.h, body: JSON.stringify({ fields }) })
     : await atFetch(`${c.base}/${TABLE}`, { method: 'POST', headers: c.h, body: JSON.stringify({ fields }) });
@@ -201,6 +222,118 @@ async function presendAudience(userId, listName) {
   if (!r.ok) { console.warn('[presend] list check lookup', r.status); return audienceSummary(null, { listName }); }
   const rec = ((await r.json()).records || []).find(x => sameListName(x.fields?.ListName, listName));
   return audienceSummary(rec ? rec.fields : null, { listName });
+}
+
+// ── One-click fixes (changes in the platform, opt-in) ────────
+const writeOffError = name => Object.assign(new Error(`Changes in ${name} are switched off. Switch on "Allow changes" for ${name} first.`), { userFacing: true, status: 403, code: 'write_off' });
+const writeSetupError = () => Object.assign(new Error('One-click fixes need three new fields in the Airtable Connections table: WriteAccess (checkbox), WriteSince (date time) and LastWrite (long text).'), { setup: true });
+
+async function writeKeyFor(userId, provider) {
+  const rec = await findOne(userId, provider);
+  if (!rec) throw Object.assign(new Error(`Connect ${PROVIDERS[provider].name} first.`), { userFacing: true, status: 404 });
+  if (!rec.fields.WriteAccess) throw writeOffError(PROVIDERS[provider].name);
+  return { rec, key: await keyFor(userId, provider) };
+}
+// What the last fix changed, kept on the connection for the member's record
+function noteWrite(rec, text) {
+  const c = ctx();
+  return atFetch(`${c.base}/${TABLE}/${rec.id}`, { method: 'PATCH', headers: c.h, body: JSON.stringify({ fields: { LastWrite: `${nowIso()} ${text}`.slice(0, 2000) } }) }).catch(() => {});
+}
+
+async function handleAllowWrite(req, res, userId) {
+  const provider = providerOf(req.body?.provider);
+  const P = PROVIDERS[provider];
+  if (!P.writes) return res.status(400).json({ error: `Sendwize can't make changes in ${P.name} yet.` });
+  const allow = req.body?.allow === true || req.body?.allow === 'true';
+  const rec = await findOne(userId, provider);
+  if (!rec) return res.status(404).json({ error: `Connect ${P.name} first.` });
+  const fields = { WriteAccess: allow, WriteSince: allow ? nowIso() : null };
+  const apiKey = String(req.body?.apiKey || '').trim();
+  if (allow && apiKey) {
+    if (!P.checkFormat(apiKey)) return res.status(400).json({ error: `That doesn't look like a ${P.name} API key. ${P.keyHint}` });
+    const { account } = await P.verify(apiKey);
+    Object.assign(fields, { KeyEnc: sealKey(apiKey), KeyMask: maskKey(apiKey), Account: String(account).slice(0, 120) });
+  }
+  const c = ctx();
+  const r = await atFetch(`${c.base}/${TABLE}/${rec.id}`, { method: 'PATCH', headers: c.h, body: JSON.stringify({ fields }) });
+  if (r.status === 422) throw writeSetupError();
+  if (!r.ok) throw new Error(`Airtable ${r.status}`);
+  return res.json({ success: true, connection: view(await r.json()) });
+}
+
+// Members' earlier opt-outs (List health's register), as email hashes
+async function optoutKeys(userId) {
+  const c = ctx();
+  const keys = new Set();
+  const r = await atFetch(`${c.base}/List_Optouts?filterByFormula=${encodeURIComponent(`{UserID}='${esc(userId)}'`)}&pageSize=60&fields%5B%5D=Hashes`, { headers: c.h });
+  if (!r.ok) return null;
+  for (const rec of (await r.json()).records || []) for (const k of String(rec.fields?.Hashes || '').split(',')) if (k.length === 12) keys.add(k);
+  return keys;
+}
+async function listCheckFields(userId, listName) {
+  if (!listName) return null;
+  const c = ctx();
+  const url = `${c.base}/List_Intelligence_Checks?filterByFormula=${encodeURIComponent(`AND({UserID}='${esc(userId)}',LOWER(TRIM({ListName}))='${esc(listName.toLowerCase())}')`)}&maxRecords=1&sort%5B0%5D%5Bfield%5D=CheckDate&sort%5B0%5D%5Bdirection%5D=desc`;
+  const r = await atFetch(url, { headers: c.h });
+  if (!r.ok) return null;
+  return ((await r.json()).records || [])[0]?.fields || null;
+}
+
+async function handleFixSuppress(req, res, userId, auth) {
+  const provider = providerOf(req.body?.provider);
+  const P = PROVIDERS[provider];
+  if (!P.writes?.suppress || !PULL_MAPPING[provider]) return res.status(400).json({ error: `Leaving contacts out in one click works with Klaviyo and Mailchimp. In ${P.name}, use the list's suppression settings.` });
+  const { rec, key } = await writeKeyFor(userId, provider);
+  if (!(await checkLimit(req, res, auth, 'esp_pull'))) return;
+  const g = req.body?.groups || {};
+  const groups = { unconsented: g.unconsented !== false, dead: g.dead !== false };
+  if (!groups.unconsented && !groups.dead) return res.status(400).json({ error: 'Choose at least one group to leave out.' });
+
+  const email = await P.draft(key, req.body?.id);
+  // A scheduled email still gets the list or tag; exclude() then says
+  // how to add it, since platforms won't change a scheduled email
+  // The email's lists (Klaviyo audiences can be segments: only lists can be pulled)
+  const lists = await P.lists(key);
+  const ids = (email.listIds || []).filter(id => lists.some(l => String(l.id) === String(id))).slice(0, 3);
+  if (!ids.length) return res.status(400).json({ error: `${P.name} didn't say which list this email goes to, or it goes to a segment. Leave the contacts out from List health instead.` });
+  const listName = lists.find(l => String(l.id) === String(ids[0]))?.name || email.list || '';
+
+  // Pull every list the email goes to, within one time budget
+  const deadline = Date.now() + 38000;
+  const pull = { headers: null, rows: [], ids: [] };
+  let truncated = false;
+  for (const id of ids) {
+    if (Date.now() > deadline) { truncated = true; break; }
+    const p = await P.contacts(key, id, { deadline });
+    pull.headers = p.headers; pull.rows.push(...p.rows);
+    if (p.ids) pull.ids.push(...p.ids); else pull.ids.push(...p.rows.map(() => null));
+    truncated = truncated || p.truncated;
+  }
+  const { contacts, mapping } = contactsFromPull(provider, pull);
+  const [check, keys] = await Promise.all([listCheckFields(userId, listName).catch(() => null), optoutKeys(userId).catch(() => null)]);
+  const pick = pickSuppress(contacts, { mapping, consentMonths: consentMonthsFrom(check), optoutKeys: keys, groups });
+  const base = { success: true, provider, listName, checked: pick.total, count: pick.count, reasons: pick.reasons, consentMonths: pick.consentMonths, truncated };
+  if (!pick.count) return res.json({ ...base, made: null, excluded: false, note: `Nobody on ${listName ? `"${listName}"` : 'this list'} needs leaving out.` });
+
+  const name = suppressListName(listName);
+  const made = await P.writes.suppress(key, { name, picked: pick.picked, listId: ids[0] });
+  let ex = { excluded: false, note: null };
+  try { ex = await P.writes.exclude(key, email.id, made.id, made.name); }
+  catch (e) { if (!e.userFacing) throw e; ex = { excluded: false, note: `The ${provider === 'klaviyo' ? 'list' : 'tag'} "${made.name}" was made, but ${P.name} wouldn't change the email: ${e.message}` }; }
+  noteWrite(rec, `Left out ${made.added} contacts of "${listName}" as "${made.name}"${ex.excluded ? ` and kept them out of "${email.name}"` : ''}.`);
+  return res.json({ ...base, made, excluded: ex.excluded, note: ex.note, emailName: email.name });
+}
+
+async function handleFixSubject(req, res, userId) {
+  const provider = providerOf(req.body?.provider);
+  const P = PROVIDERS[provider];
+  if (!P.writes?.subject) return res.status(400).json({ error: `Sendwize can't change subject lines in ${P.name} yet.` });
+  const s = cleanSubject(req.body?.subject);
+  if (s.error) return res.status(400).json({ error: s.error });
+  const { rec, key } = await writeKeyFor(userId, provider);
+  const out = await P.writes.subject(key, req.body?.id, s.subject);
+  noteWrite(rec, `Subject of ${provider}:${req.body?.id} changed from "${out.previous}" to "${out.subject}".`);
+  return res.json({ success: true, provider, name: P.name, ...out });
 }
 
 // Daily: anything scheduled to send in the next 30 hours that has no Go
@@ -296,6 +429,9 @@ export default async function handler(req, res) {
     }
     if (req.method === 'POST' && action === 'connect') return await handleConnect(req, res, userId, auth);
     if (req.method === 'POST' && action === 'disconnect') return await handleDisconnect(req, res, userId);
+    if (req.method === 'POST' && action === 'allow-write') return await handleAllowWrite(req, res, userId);
+    if (req.method === 'POST' && action === 'fix-suppress') return await handleFixSuppress(req, res, userId, auth);
+    if (req.method === 'POST' && action === 'fix-subject') return await handleFixSubject(req, res, userId);
 
     if (req.method === 'GET' && action === 'lists') {
       const provider = providerOf(req.query.provider);
@@ -311,7 +447,7 @@ export default async function handler(req, res) {
       }
       const listId = String(req.body?.listId || '');
       if (!/^[A-Za-z0-9_-]{2,40}$/.test(listId)) return res.status(400).json({ error: 'Choose a list' });
-      const out = await PROVIDERS[provider].contacts(key, listId);
+      const { ids, ...out } = await PROVIDERS[provider].contacts(key, listId);
       return res.json({ success: true, provider, ...out });
     }
     if (req.method === 'GET' && action === 'drafts') {
@@ -386,10 +522,10 @@ export default async function handler(req, res) {
       RESP_CACHE.set(ck, { at: Date.now(), body });
       return res.json(body);
     }
-    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts, drafts-all, next-sends, draft or presend.' });
+    return res.status(400).json({ error: 'Unknown action. Use status, connect, disconnect, lists, pull-contacts, pull-campaigns, responses, drafts, drafts-all, next-sends, draft, presend, allow-write, fix-suppress or fix-subject.' });
   } catch (e) {
     if (e.setup) return res.status(503).json({ error: e.message, code: 'setup_required' });
-    if (e.userFacing) return res.status(e.status || 400).json({ error: e.message });
+    if (e.userFacing) return res.status(e.status || 400).json({ error: e.message, ...(e.code ? { code: e.code } : {}) });
     console.error('connections.js error:', e);
     return res.status(500).json({ error: `Connection error: ${String(e.message || e).slice(0, 200)}` });
   }
